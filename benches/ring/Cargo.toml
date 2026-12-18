@@ -1,0 +1,18 @@
+# Isolated feature resolution. sframe-rs forbids enabling two crypto providers together.
+[package]
+name = "sframe-ring-comparison"
+version = "0.0.0"
+edition = "2024"
+authors = ["TheCryptoDonkey"]
+publish = false
+
+[features]
+signed = ["forgesworn-sframe/signed"]
+
+[dependencies]
+forgesworn-sframe = { path = "../.." }
+sframe = { version = "=2.1.1", default-features = false, features = ["ring"] }
+
+[[bin]]
+name = "sframe-ring-comparison"
+path = "../frames.rs"

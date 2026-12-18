@@ -1,0 +1,92 @@
+{
+  "chromium": "151.0.7922.34",
+  "crossOriginIsolated": true,
+  "quantiles": [
+    50,
+    95,
+    99,
+    100
+  ],
+  "results": [
+    {
+      "signed": false,
+      "frames": 600,
+      "viewers": 10,
+      "receipts": 6000,
+      "wall_ms": 9985.59,
+      "seal_ms": [
+        0.39,
+        0.535,
+        1.745,
+        6.2
+      ],
+      "seal_and_post_ms": [
+        0.485,
+        0.665,
+        1.83,
+        7.26
+      ],
+      "open_ms": [
+        0.46,
+        0.805,
+        1.79,
+        10.71
+      ],
+      "all_receipts_ms": [
+        1.735,
+        2.64,
+        5.435,
+        27.88
+      ],
+      "keyframe_all_ms": [
+        27.88,
+        12.74,
+        8.725,
+        11.2,
+        14.025
+      ],
+      "all_receipts_over_interval": 1,
+      "missed_schedule_deadline": 1
+    },
+    {
+      "signed": true,
+      "frames": 600,
+      "viewers": 10,
+      "receipts": 6000,
+      "wall_ms": 9987.39,
+      "seal_ms": [
+        0.495,
+        0.7,
+        1.725,
+        10.215
+      ],
+      "seal_and_post_ms": [
+        0.59,
+        0.795,
+        1.825,
+        10.425
+      ],
+      "open_ms": [
+        0.695,
+        1.33,
+        3.325,
+        17.925
+      ],
+      "all_receipts_ms": [
+        2.405,
+        3.755,
+        12.11,
+        39.1
+      ],
+      "keyframe_all_ms": [
+        39.1,
+        12.11,
+        22.35,
+        11.495,
+        11.005
+      ],
+      "all_receipts_over_interval": 5,
+      "missed_schedule_deadline": 5
+    }
+  ]
+}
