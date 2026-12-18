@@ -8,9 +8,12 @@ See [the IETF notice](LICENSE-IETF). The parser reads the integers without
 floating point conversion. Run `python3 scripts/check-vectors.py` to check
 the upstream hash and both files.
 
-`signed-v1.json` is a separate ForgeSworn test case for the experimental
+`signed-v1.json` and `signed-v1-256.json` are separate ForgeSworn test cases for the experimental
 profile. Regenerate it independently of Rust with
 `node scripts/signed-vector.mjs --write`. Omit the flag to verify it.
 The valid signature over a bad tag exercises the second authentication step.
+
+Suite 5 covers the largest KID, counter 256, binary plaintext and a full
+392-byte metadata field. Both fixtures use an epoch above 2^53.
 
 Every key in these files is public test data. Never use one in a call.

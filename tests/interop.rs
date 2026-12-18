@@ -1,4 +1,4 @@
-//! Cross implementation and provider. The reference uses RustCrypto, we use ring.
+//! Cross implementation and provider. The reference uses RustCrypto, we use AWS-LC.
 use forgesworn_sframe::{MAX_HEADER, OVERHEAD, Receiver, Sender, Suite};
 use sframe::{
     CipherSuite,
@@ -56,5 +56,48 @@ fn large_counters_preserve_all_bits() {
             .unwrap();
         let mut wire = enc_frame.sframe_cipher_text().to_vec();
         assert_eq!(rx.open_in_place(&mut wire, &[]).unwrap(), b"audio");
+    }
+}
+
+// The same AES provider isolates protocol differences (headers, key labels,
+// metadata and replay policy). The other two reference peers use different AES.
+#[test]
+fn rtci_bidirectional_boundaries_and_loss() {
+    use rtci_sframe::{CipherSuite as TheirSuite, SFrameContext};
+    for (suite, other) in [
+        (Suite::Aes128GcmSha256, TheirSuite::Aes128GcmSha256_128),
+        (Suite::Aes256GcmSha512, TheirSuite::Aes256GcmSha512_128),
+    ] {
+        for kid in [0u64, 7, 8, 256, (1 << 53) + 1, u64::MAX] {
+            let mut base = [suite as u8; 32];
+            base[..8].copy_from_slice(&kid.to_be_bytes());
+            let mut tx = Sender::new(suite, kid, &base).unwrap();
+            let mut rx = Receiver::new(suite, kid, &base).unwrap();
+            let mut peer_tx = SFrameContext::with_default_provider(other).unwrap();
+            let mut peer_rx = SFrameContext::with_default_provider(other).unwrap();
+            peer_tx.add_send_key(kid, &base).unwrap();
+            peer_rx.add_recv_key(kid, &base).unwrap();
+            for ctr in 0..=257usize {
+                let len = match ctr {
+                    7 => 131072,
+                    8 => 16384,
+                    255 => 0,
+                    256 => 1,
+                    _ => 80,
+                };
+                let plain = vec![ctr as u8; len];
+                let meta = vec![0xab; ctr % 97];
+                let mut buf = vec![0; len + OVERHEAD];
+                buf[MAX_HEADER..MAX_HEADER + len].copy_from_slice(&plain);
+                let wire = tx.seal_in_place(&mut buf, len, &meta).unwrap();
+                let mut theirs = peer_tx.encrypt(kid, &meta, &plain).unwrap();
+                assert_eq!(theirs, wire);
+                if ctr == 17 {
+                    continue;
+                }
+                assert_eq!(peer_rx.decrypt(&meta, wire).unwrap(), plain);
+                assert_eq!(rx.open_in_place(&mut theirs, &meta).unwrap(), plain);
+            }
+        }
     }
 }

@@ -1,0 +1,31 @@
+{
+  "utc": "2026-12-18T23:54:58.172885+00:00",
+  "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "cpu": "Apple M4 Max",
+  "rust": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "cxx": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+  "openssl": "OpenSSL 3.6.4 25 Aug 2026 (Library: OpenSSL 3.6.4 25 Aug 2026)",
+  "inputs_sha256": {
+    "Cargo.lock": "7c5e8ac60cff36083a1404fe43ab696ab2f6650d55816b50c72c132ff2f2421f",
+    "Cargo.toml": "e34803a8af680b230e216d42a8c5a95e0479a1bf914e360df51d51b7671f4d40",
+    "benches/frames.rs": "06a37ce2bb38469e2f1e32bea3b15ed7e7d7147c7c080b42b45b53103c30f143",
+    "benches/ring/Cargo.lock": "e48fc40809dc654aaf50a2d45ff1608b1bfd7a4b7d23713a20042d1288df2920",
+    "benches/ring/Cargo.toml": "f26ffdee5c6230b8c43e20c262405e130cdea5f5061b9ca74f768eb7f44c385f",
+    "examples/interop.rs": "39f60d5f915606d0d193faaa8d22c7ba8a51f6321aea24f293c68eb37c7885c7",
+    "scripts/cisco-bench.cpp": "1f059707bc7e4ef94e1eaa7be93c6a0cc47663d64e937c594935b86762c595bb",
+    "scripts/cisco.cpp": "7150799b64cf59e32f54028f7c6647b4cb25f5879b34f86dc3836912f0293c37",
+    "scripts/cisco.py": "cce9f83078bd6d2ac8325de91518d26032f9756b3b336d37eb44a7baed2e20ae",
+    "scripts/compare.py": "04b05f1fc2e3178149620086594237e8c89049c9f6585d43ee213486b65cdc65",
+    "scripts/inputs.py": "c490c8b84a14169dd3d664326d409157da6763c2dba082762d61b87aed5fa444",
+    "src/crypto.rs": "476dcb36cabceb459b0a2128887f8ff1ff7a09a7c85e2833dbc4b20e1ce0de01",
+    "src/header.rs": "b6bb1489dd7bb5aeb6ec47d359844247165ad24b6a495f278ded33ecd5c7a9ca",
+    "src/lib.rs": "0fa961fa2a42e731b461f9f15d1bfb5407aa41bf75431cc77c3e81cfd52046ec",
+    "src/replay.rs": "6500733268e486aa02dce59c54e30b55f3ddcb128788e3849535d3335933398d",
+    "src/signed.rs": "d56d83575bcf062bf1d9d2334a4708bc980e8eb4cb66a3524401ca8dfd26eb65",
+    "src/tests.rs": "ead294eb8e98f5ee1cbe9d401a1d1b5290605dfc4c3aa9535e07bddbfb4c86fb",
+    "src/wasm.rs": "bd67f4e55e4c4294d84b412e10959949370b386e5a9f2260b134f435033b206e"
+  },
+  "warmups": 500,
+  "pairs": 5000,
+  "trials": 6
+}

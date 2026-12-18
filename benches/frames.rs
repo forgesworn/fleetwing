@@ -109,6 +109,36 @@ fn reference(suite: Suite, kid: u64, key: &[u8], len: usize) {
     assert_eq!(&decrypted[meta.len()..], input);
 }
 
+fn rtci(suite: Suite, kid: u64, key: &[u8], len: usize) {
+    use rtci_sframe::{CipherSuite as Alg, SFrameContext};
+    let alg = match suite {
+        Suite::Aes128GcmSha256 => Alg::Aes128GcmSha256_128,
+        Suite::Aes256GcmSha512 => Alg::Aes256GcmSha512_128,
+    };
+    let mut tx = SFrameContext::with_default_provider(alg).unwrap();
+    let mut rx = SFrameContext::with_default_provider(alg).unwrap();
+    tx.add_send_key(kid, key).unwrap();
+    rx.add_recv_key(kid, key).unwrap();
+    let input = vec![0xab; len];
+    let meta = [0x45; 16];
+    let mut encrypted = Vec::with_capacity(len + 64);
+    let mut decrypted = Vec::with_capacity(len);
+    measure("rtci", suite, len, || {
+        let a = Instant::now();
+        encrypted.clear();
+        tx.encrypt_into(kid, &meta, black_box(&input), &mut encrypted)
+            .unwrap();
+        let b = Instant::now();
+        decrypted.clear();
+        rx.decrypt_into(&meta, black_box(&encrypted), &mut decrypted)
+            .unwrap();
+        let c = Instant::now();
+        black_box(&decrypted);
+        (a, b, c)
+    });
+    assert_eq!(decrypted, input);
+}
+
 fn main() {
     println!(
         "profile,suite,bytes,seal_p50_ns,seal_p95_ns,seal_p99_ns,open_p50_ns,open_p95_ns,open_p99_ns"
@@ -121,6 +151,7 @@ fn main() {
             if std::env::var_os("REFERENCE_ONLY").is_some() {
                 continue;
             }
+            rtci(suite, kid, &key, len);
             copying(suite, kid, &key, len);
             native!(
                 "rfc",

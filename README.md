@@ -1,6 +1,14 @@
-# ForgeSworn SFrame
+# Fleetwing by ForgeSworn
 
-**TheCryptoDonkey · ForgeSworn · experimental**
+**TheCryptoDonkey · MIT · experimental**
+
+[Protocol](SPEC.md) · [Signed Frames](docs/signed-v1.md) ·
+[Benchmarks](docs/performance.md) · [Tests](docs/testing.md) ·
+[Security](SECURITY.md) · [AI index](llms.txt)
+
+Forge is the source of truth. [GitHub](https://github.com/forgesworn/fleetwing)
+mirrors the main branch. Propose changes against a specific revision.
+Maintainers land changes on Forge.
 
 Protect encoded audio, camera or screen frames before an untrusted media
 relay sees them. One encrypted frame can be forwarded to every authorised
@@ -11,6 +19,12 @@ with a WebAssembly binding. The optional [signed profile](docs/signed-v1.md)
 adds per-frame origin checks for groups where receivers must be unable to
 impersonate a publisher. It needs independent review. No service, telemetry,
 signalling, key exchange or network client is included.
+
+On an Apple M4 Max, in-place AES-128-GCM took **1.5 µs** each to encrypt
+and decrypt a 16 KiB frame at the median. With a per-frame signature the
+same operations took 15.8 and 27.5 µs. See the [full comparison](docs/performance.md)
+for large frames, extra copies, tail latency and 60 fps browser results.
+These are local project measurements awaiting independent replication.
 
 ## Wire support
 
@@ -27,7 +41,17 @@ build only produces standard SFrame bytes.
 
 ## Rust
 
-Use Rust 1.89 or later and a C toolchain for ring. The library manages
+Use Rust 1.89 or later, CMake and a C toolchain. The crate retains the
+name `forgesworn-sframe`. From a consumer project, pin a reviewed checkout
+to an exact revision and use its local path. Turn on the `signed` feature
+only for applications that negotiate [the signed draft](docs/signed-v1.md).
+
+```sh
+git clone https://github.com/forgesworn/fleetwing.git
+cargo add --path ./fleetwing forgesworn-sframe
+```
+
+The library manages
 nonces and counters. Supply a unique fresh random base key from your
 authenticated key manager. For example, the function below models two
 endpoints in one process.
@@ -48,7 +72,9 @@ fn round_trip(fresh_base_key: &[u8; 32]) -> Result<(), Error> {
     assert_eq!(plain, data);
     Ok(())
 }
-# round_trip(&[0x42; 32]).unwrap(); // public test fixture only
+fn main() {
+    round_trip(&[0x42; 32]).unwrap(); // public test fixture only
+}
 ```
 
 Place the payload 17 bytes into the buffer and leave 16 bytes after it
@@ -120,17 +146,16 @@ python3 scripts/cisco.py
 ```
 
 Cargo tests run offline after dependencies are fetched. They exercise
-[known answers](vectors/README.md), sframe-rs with RustCrypto, replays,
+[known answers](vectors/README.md), sframe-rs, rtci-sframe, replays,
 mutation, truncated and reordered frames, wrong keys, limits, the optional
 profile and heap traffic. The two Python checks fetch pinned material.
 Cisco's check builds a temporary C++17 peer with CMake and OpenSSL 3.
 See [performance results and reproduction steps](docs/performance.md).
 
-The native core uses ring and zeroize, with ed25519-dalek behind the
+The native core uses aws-lc-rs and zeroize, with ed25519-dalek behind the
 `signed` feature. Rust compiles the protocol to native instructions.
-ring supplies optimised assembly kernels where supported. No local
-assembly or unsafe Rust is required. Web builds also use wasm-bindgen and
-js-sys. Reference implementations are test dependencies only.
+AWS-LC supplies optimised native kernels where supported. No local
+assembly or unsafe Rust is required. Web builds use ring, wasm-bindgen and js-sys. Reference implementations are test dependencies only.
 
 Original source and draft specification are under [MIT](LICENSE).
 See [vector provenance](vectors/README.md) for the separate IETF notice.

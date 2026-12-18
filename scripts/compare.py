@@ -1,5 +1,9 @@
-"""Run three serial native trials and report median quantiles, in nanoseconds."""
+"""Run six serial native trials and report median quantiles, in nanoseconds."""
 import csv
+import itertools
+import platform
+from datetime import datetime, timezone
+from inputs import fingerprint
 import json
 import os
 from pathlib import Path
@@ -8,6 +12,7 @@ import subprocess as sp
 import sys
 
 os.chdir(Path(__file__).resolve().parents[1])
+inputs = fingerprint()
 sp.check_call([sys.executable, "scripts/cisco.py", "--bench"])
 sp.check_call(["cargo", "build", "--manifest-path", "benches/ring/Cargo.toml", "--locked",
                "--target-dir", "target", "--release"])
@@ -23,10 +28,9 @@ commands = {
 env = os.environ.copy()
 env.pop("REFERENCE_ONLY", None)
 rows = {}
-for trial in range(3):
-    keys = list(commands)
-    for key in keys[trial:] + keys[:trial]:
-        print(f"Trial {trial+1} of 3, {key}", flush=True)
+for trial, order in enumerate(itertools.permutations(commands)):
+    for key in order:
+        print(f"Trial {trial+1} of 6, {key}", flush=True)
         run_env = dict(env, REFERENCE_ONLY="1") if key == "ring" else env
         data = sp.check_output([commands[key]], env=run_env, text=True)
         for row in csv.reader(data.splitlines()):
@@ -36,7 +40,10 @@ for trial in range(3):
             if row[0] == "sframe-rs":
                 row[0] += "-ring" if key == "ring" else "-rustcrypto"
             rows.setdefault((row[0], int(row[1]), int(row[2])), []).append(list(map(int, row[3:])))
-if len(rows) != 48 or any(len(v) != 3 for v in rows.values()):
+expected = set(itertools.product(
+    ["cisco", "copy", "rfc", "rtci", "sframe-rs-ring", "sframe-rs-rustcrypto", "signed"],
+    [4, 5], [80, 1200, 16384, 131072]))
+if rows.keys() != expected or any(len(v) != 6 for v in rows.values()):
     raise ValueError("Incomplete benchmark")
 with open("target/native.csv", "w", newline="") as summary, open("target/trials.csv", "w", newline="") as details:
     out = csv.writer(summary, lineterminator="\n")
@@ -47,4 +54,21 @@ with open("target/native.csv", "w", newline="") as summary, open("target/trials.
         out.writerow([*key, *map(median, zip(*rows[key]))])
         for i, trial in enumerate(rows[key], 1):
             raw.writerow([i, *key, *trial])
+if inputs != fingerprint():
+    raise ValueError("Benchmark inputs changed during measurement")
+
+def first(*cmd):
+    return sp.check_output(cmd, text=True).splitlines()[0]
+
+darwin = platform.system() == "Darwin"
+cpu = (first("sysctl", "-n", "machdep.cpu.brand_string") if darwin else
+       next((s.split(":", 1)[1].strip() for s in Path("/proc/cpuinfo").read_text().splitlines()
+             if s.startswith("model name")), platform.machine()))
+info = {
+    "utc": datetime.now(timezone.utc).isoformat(), "os": platform.platform(),
+    "cpu": cpu, "rust": first("rustc", "-V"), "cxx": first(os.getenv("CXX", "c++"), "--version"),
+    "openssl": first("openssl", "version"), "inputs_sha256": inputs,
+    "warmups": 500, "pairs": 5000, "trials": 6,
+}
+Path("target/environment.json").write_text(json.dumps(info, indent=2) + "\n")
 print(Path("target/native.csv").read_text())

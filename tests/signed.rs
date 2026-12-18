@@ -176,3 +176,31 @@ fn aes256_independent_receivers_can_reorder_one_encrypted_stream() {
         }
     }
 }
+
+#[test]
+fn independent_aes256_vector_with_long_header_and_full_metadata() {
+    let v: serde_json::Value =
+        serde_json::from_str(include_str!("../vectors/signed-v1-256.json")).unwrap();
+    let bytes = |k: &str| hex::decode(v[k].as_str().unwrap()).unwrap();
+    let suite = Suite::Aes256GcmSha512;
+    let kid = u64::MAX;
+    let key = bytes("base_key");
+    let app = bytes("metadata");
+    let pt = bytes("plaintext");
+    let mut tx = Sender::new(suite, kid, &key, SCOPE, &bytes("seed").try_into().unwrap()).unwrap();
+    assert_eq!(tx.public_key().as_slice(), bytes("public_key"));
+    let mut rx = Receiver::new(suite, kid, &key, SCOPE, &tx.public_key()).unwrap();
+    let mut buf = vec![0; OVERHEAD + pt.len()];
+    for _ in 0..256 {
+        tx.seal_in_place(&mut buf, 0, &app).unwrap();
+    }
+    buf[MAX_HEADER..MAX_HEADER + pt.len()].copy_from_slice(&pt);
+    let wire = tx.seal_in_place(&mut buf, pt.len(), &app).unwrap();
+    assert_eq!(wire, bytes("wire"));
+    let mut bad = bytes("signed_bad_tag");
+    assert_eq!(rx.open_in_place(&mut bad, &app), Err(Error::Authentication));
+    for n in 0..wire.len() {
+        assert!(rx.open_in_place(&mut wire[..n].to_vec(), &app).is_err());
+    }
+    assert_eq!(rx.open_in_place(wire, &app).unwrap(), pt);
+}

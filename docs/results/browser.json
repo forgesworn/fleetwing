@@ -14,40 +14,40 @@
       "frames": 600,
       "viewers": 10,
       "receipts": 6000,
-      "wall_ms": 9985.66,
+      "wall_ms": 9992.885,
       "seal_ms": [
-        0.255,
-        0.295,
-        0.885,
-        6.82
+        0.475,
+        1,
+        1.11,
+        3.235
       ],
       "seal_and_post_ms": [
-        0.355,
-        0.445,
-        1.23,
-        7.165
+        0.615,
+        1.2,
+        1.795,
+        3.56
       ],
       "open_ms": [
-        0.245,
-        0.715,
-        1.8,
-        9.235
+        0.475,
+        0.99,
+        1.465,
+        4.6
       ],
       "all_receipts_ms": [
-        1.265,
-        2.895,
-        5.725,
-        19.275
+        2.47,
+        4.075,
+        4.665,
+        10.15
       ],
       "keyframe_all_ms": [
-        19.275,
-        7.405,
-        9.685,
-        12.525,
-        8.48
+        6.48,
+        8.17,
+        7.985,
+        10.15,
+        3.625
       ],
-      "all_receipts_over_interval": 1,
-      "missed_schedule_deadline": 1
+      "all_receipts_over_interval": 0,
+      "missed_schedule_deadline": 0
     },
     {
       "backend": "wasm",
@@ -55,40 +55,40 @@
       "frames": 600,
       "viewers": 10,
       "receipts": 6000,
-      "wall_ms": 9986.15,
+      "wall_ms": 9985.415,
       "seal_ms": [
-        0.39,
-        0.425,
-        1.125,
-        10.01
+        0.495,
+        1.445,
+        1.545,
+        5.65
       ],
       "seal_and_post_ms": [
-        0.49,
-        0.55,
-        1.325,
-        10.305
+        0.605,
+        1.625,
+        2.21,
+        6.15
       ],
       "open_ms": [
-        0.495,
-        1.17,
-        3.435,
-        26.95
+        0.625,
+        1.455,
+        2.105,
+        5.765
       ],
       "all_receipts_ms": [
-        1.815,
-        3.59,
-        11.815,
-        38.285
+        1.615,
+        4.905,
+        5.79,
+        13.51
       ],
       "keyframe_all_ms": [
-        28.68,
-        9.685,
-        11.31,
-        10.115,
-        15.37
+        6.52,
+        3.445,
+        13.51,
+        9.37,
+        8.12
       ],
-      "all_receipts_over_interval": 4,
-      "missed_schedule_deadline": 4
+      "all_receipts_over_interval": 0,
+      "missed_schedule_deadline": 1
     },
     {
       "backend": "webcrypto",
@@ -96,40 +96,40 @@
       "frames": 600,
       "viewers": 10,
       "receipts": 6000,
-      "wall_ms": 9985.63,
+      "wall_ms": 9985.76,
       "seal_ms": [
         0.08,
-        0.105,
-        0.175,
-        0.82
+        0.14,
+        0.205,
+        0.33
       ],
       "seal_and_post_ms": [
-        0.17,
-        0.22,
-        0.41,
-        1.045
+        0.215,
+        0.37,
+        0.605,
+        1.915
       ],
       "open_ms": [
-        0.04,
-        0.115,
-        0.195,
-        6.435
+        0.045,
+        0.1,
+        0.19,
+        0.895
       ],
       "all_receipts_ms": [
-        0.415,
-        0.855,
-        1.845,
-        32.64
+        0.735,
+        1.23,
+        1.595,
+        3.375
       ],
       "keyframe_all_ms": [
-        7.785,
-        0.955,
-        1.755,
-        1.035,
-        0.905
+        1.25,
+        3.345,
+        2.74,
+        3.375,
+        2.085
       ],
-      "all_receipts_over_interval": 1,
-      "missed_schedule_deadline": 2
+      "all_receipts_over_interval": 0,
+      "missed_schedule_deadline": 0
     },
     {
       "backend": "webcrypto",
@@ -137,40 +137,40 @@
       "frames": 600,
       "viewers": 10,
       "receipts": 6000,
-      "wall_ms": 9985.2,
+      "wall_ms": 9987.505,
       "seal_ms": [
-        0.16,
-        0.32,
-        0.445,
-        1.22
+        0.25,
+        0.38,
+        0.49,
+        0.74
       ],
       "seal_and_post_ms": [
-        0.255,
-        0.485,
-        0.75,
-        1.455
+        0.39,
+        0.595,
+        1.07,
+        1.485
       ],
       "open_ms": [
-        0.125,
-        0.485,
-        1.135,
-        11.1
+        0.255,
+        0.49,
+        0.96,
+        3.7
       ],
       "all_receipts_ms": [
-        0.88,
-        3.01,
-        8.145,
-        23.29
+        1.575,
+        2.465,
+        3.07,
+        4.97
       ],
       "keyframe_all_ms": [
-        9.805,
-        2.42,
-        1.685,
-        3.835,
-        2.17
+        2.085,
+        3.97,
+        4.3,
+        4.97,
+        4.57
       ],
-      "all_receipts_over_interval": 1,
-      "missed_schedule_deadline": 1
+      "all_receipts_over_interval": 0,
+      "missed_schedule_deadline": 0
     }
   ]
 }

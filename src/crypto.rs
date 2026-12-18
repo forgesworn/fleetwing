@@ -1,5 +1,6 @@
+use crate::aead;
+use crate::provider::hkdf;
 use crate::{Error, Suite};
-use ring::{aead, hkdf};
 use zeroize::Zeroizing;
 
 const KEY_LABEL: &[u8] = b"SFrame 1.0 Secret key ";

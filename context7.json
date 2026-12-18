@@ -1,0 +1,14 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Fleetwing by ForgeSworn",
+  "description": "Rust and WebAssembly media frame encryption. RFC 9605 AES-GCM SFrame and experimental Fleetwing Signed Frames with pinned Ed25519 keys.",
+  "folders": ["."],
+  "excludeFolders": ["target", "docs/results", "benches"],
+  "excludeFiles": ["llms-full.txt"],
+  "rules": [
+    "Use the forgesworn_sframe Rust crate or a generated WebAssembly binding. No registry release is assumed.",
+    "Use an independent fresh base key for each sender, grant and track. Retain the counter and replay state.",
+    "Send only the returned wire slice. Never retry as plaintext or change modes on authentication failure.",
+    "Treat signed mode as an experimental bilateral agreement. Require the authenticated roster and grant before opening frames."
+  ]
+}

@@ -1,0 +1,688 @@
+# Fleetwing by ForgeSworn
+
+> MIT-licensed Rust and WebAssembly media frame encryption by TheCryptoDonkey.
+> Standard RFC 9605 SFrame supports AES-GCM suites 4 and 5. Fleetwing Signed Frames
+> adds per-frame Ed25519 origin checks under an authenticated grant.
+
+Experimental. Import forgesworn_sframe from a reviewed source checkout.
+Keep a single sender per fresh key, preserve receiver state and never downgrade.
+Key exchange, call admission, codecs and transport belong to the application.
+No independent security audit or global speed ranking is claimed.
+
+## Documentation
+
+- [Fleetwing by ForgeSworn](https://github.com/forgesworn/fleetwing/blob/main/README.md) — Rust quick start, Wasm workers, dependencies and limits
+- [Fleetwing media protocol](https://github.com/forgesworn/fleetwing/blob/main/SPEC.md) — RFC 9605 wire format, key and replay state, negotiation
+- [Fleetwing Signed Frames, draft 1](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md) — Fleetwing Signed Frames draft 1 and threat model
+- [Security policy](https://github.com/forgesworn/fleetwing/blob/main/SECURITY.md) — Trust assumptions and private vulnerability reporting
+- [Verifying Fleetwing](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md) — Conformance, interoperability and independent reproduction
+- [Test material](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md) — RFC and independent signed test data
+- [Fleetwing performance](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md) — M4 Max timing, peer comparisons and browser trial
+- [Fleetwing by ForgeSworn](https://github.com/forgesworn/fleetwing/blob/main/AGENTS.md) — Contribution and automation guidance
+
+## Complete documentation
+
+- [Single text file](https://github.com/forgesworn/fleetwing/blob/main/llms-full.txt)
+
+---
+
+# Fleetwing by ForgeSworn
+
+**TheCryptoDonkey · MIT · experimental**
+
+[Protocol](https://github.com/forgesworn/fleetwing/blob/main/SPEC.md) · [Signed Frames](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md) ·
+[Benchmarks](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md) · [Tests](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md) ·
+[Security](https://github.com/forgesworn/fleetwing/blob/main/SECURITY.md) · [AI index](https://github.com/forgesworn/fleetwing/blob/main/llms.txt)
+
+Forge is the source of truth. [GitHub](https://github.com/forgesworn/fleetwing)
+mirrors the main branch. Propose changes against a specific revision.
+Maintainers land changes on Forge.
+
+Protect encoded audio, camera or screen frames before an untrusted media
+relay sees them. One encrypted frame can be forwarded to every authorised
+receiver of that stream. Each receiver checks it locally.
+
+This is a standalone Rust implementation of [RFC 9605](https://www.rfc-editor.org/rfc/rfc9605.html)
+with a WebAssembly binding. The optional [signed profile](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md)
+adds per-frame origin checks for groups where receivers must be unable to
+impersonate a publisher. It needs independent review. No service, telemetry,
+signalling, key exchange or network client is included.
+
+On an Apple M4 Max, in-place AES-128-GCM took **1.5 µs** each to encrypt
+and decrypt a 16 KiB frame at the median. With a per-frame signature the
+same operations took 15.8 and 27.5 µs. See the [full comparison](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md)
+for large frames, extra copies, tail latency and 60 fps browser results.
+These are local project measurements awaiting independent replication.
+
+## Wire support
+
+| ID | Suite | Tag |
+|---|---|---|
+| 0x0004 | AES_128_GCM_SHA256_128 | 16 bytes |
+| 0x0005 | AES_256_GCM_SHA512_128 | 16 bytes |
+
+These are the GCM rows of the [updated registry](https://www.rfc-editor.org/rfc/rfc10079.html#section-4.1).
+Other IDs fail closed. The 1–17 byte header carries two full unsigned
+64-bit values. The library requires the shortest valid encoding. External
+metadata is authenticated and must be identical at each end. The default
+build only produces standard SFrame bytes.
+
+## Rust
+
+Use Rust 1.89 or later, CMake and a C toolchain. The crate retains the
+name `forgesworn-sframe`. From a consumer project, pin a reviewed checkout
+to an exact revision and use its local path. Turn on the `signed` feature
+only for applications that negotiate [the signed draft](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md).
+
+```sh
+git clone https://github.com/forgesworn/fleetwing.git
+cargo add --path ./fleetwing forgesworn-sframe
+```
+
+The library manages
+nonces and counters. Supply a unique fresh random base key from your
+authenticated key manager. For example, the function below models two
+endpoints in one process.
+
+```rust
+use forgesworn_sframe::{Error, MAX_HEADER, OVERHEAD, Receiver, Sender, Suite};
+
+fn round_trip(fresh_base_key: &[u8; 32]) -> Result<(), Error> {
+    let suite = Suite::Aes128GcmSha256;
+    let mut tx = Sender::new(suite, 17, fresh_base_key)?;
+    let mut rx = Receiver::new(suite, 17, fresh_base_key)?;
+    let data = b"encoded audio";
+    let mut buffer = [0u8; 1200 + OVERHEAD];
+    buffer[MAX_HEADER..MAX_HEADER + data.len()].copy_from_slice(data);
+    let wire = tx.seal_in_place(&mut buffer, data.len(), b"track 1")?;
+    // Transmit exactly wire. Here it passes straight to the receiver.
+    let plain = rx.open_in_place(wire, b"track 1")?;
+    assert_eq!(plain, data);
+    Ok(())
+}
+fn main() {
+    round_trip(&[0x42; 32]).unwrap(); // public test fixture only
+}
+```
+
+Place the payload 17 bytes into the buffer and leave 16 bytes after it
+(80 in signed mode). The returned wire slice starts just before the
+payload. Both directions reuse that payload in place. A failed operation
+returns no media. Discard the whole buffer on error. Never send its
+unused prefix, tail or previous contents.
+
+## Browser workers
+
+Use `scripts/web.sh` with the wasm32-unknown-unknown Rust target, a
+Wasm-capable Clang, wasm-bindgen CLI 0.2.129 and Node 24. Set
+`CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` if required.
+Serve the generated JS and Wasm together from the application's own origin.
+
+```js
+import init, { FrameSender } from './forgesworn_sframe.js'
+await init()
+const sender = new FrameSender(4, 17n, freshBaseKey)
+const encrypted = sender.seal(encodedBytes, metadataBytes)
+// Retain this object for the entire sending context. Free it on retirement.
+sender.free()
+```
+
+The receiver uses `new FrameReceiver(4, 17n, baseKey)` and
+`receiver.open(wire, metadataBytes)`. Use Uint8Array and BigInt. The
+binding returns a new typed array, copies across the Wasm boundary and
+throws on error. It does not install a WebRTC transform. The optional
+signed constructors are exercised in [the worker checks](https://github.com/forgesworn/fleetwing/blob/main/scripts/web.mjs).
+The Web Crypto benchmark helper is restricted to ordered test data.
+
+## Before using real media
+
+- Bind the suite, profile, KID, device, track, epoch and permissions to an
+  authenticated roster. Each grant needs fresh keys. Use a secure random
+  generator or a reviewed KDF. This implementation accepts 16–64 bytes of
+  base material. Use at least 32 random bytes for AES-256.
+- Keep exactly one sender per key, including across layers, tabs and
+  restarts. Never reconstruct a sender from a previous key. Losing state
+  requires a fresh key. Preserve each receiver across network changes.
+- This profile permits up to 16 MiB of plaintext and 512 bytes of metadata
+  per frame. Rotate ahead of the local 2^32-block sending budget. The
+  charge is the sum of separately rounded 16-byte payload and AAD blocks,
+  plus one length block. Monitor `blocks_left()`. This cap is a local
+  safeguard. Applications still need their own rotation and failed-open limits.
+- Accept a counter once within a 128-counter window per receiver. Only
+  authenticated frames change that state. Hold no unbounded waiting queue.
+  Reassemble before decryption. Limit packet rates, invalid traffic and
+  memory before dispatch. Keep errors local. Never retry as plaintext.
+- On removal, stop delivery, retire keys and queued frames, and update the
+  remaining recipients before resuming. SFrame alone supplies neither
+  membership control nor forward secrecy. Recipients can record media.
+  Standard SFrame recipients also possess symmetric encryption material.
+- The Rust implementation clears temporary raw key bytes and the stored
+  salt. Provider internals, caller buffers and JavaScript copies have no
+  comprehensive erasure guarantee. No codec, browser capture, Android app,
+  network path or independent security review is certified by these tests.
+
+## Verification
+
+```sh
+cargo test --locked
+cargo test --locked --all-features --release
+cargo clippy --locked --all-targets --all-features -- -D warnings
+node scripts/signed-vector.mjs
+scripts/web.sh
+python3 scripts/check-vectors.py
+python3 scripts/cisco.py
+```
+
+Cargo tests run offline after dependencies are fetched. They exercise
+[known answers](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md), sframe-rs, rtci-sframe, replays,
+mutation, truncated and reordered frames, wrong keys, limits, the optional
+profile and heap traffic. The two Python checks fetch pinned material.
+Cisco's check builds a temporary C++17 peer with CMake and OpenSSL 3.
+See [performance results and reproduction steps](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md).
+
+The native core uses aws-lc-rs and zeroize, with ed25519-dalek behind the
+`signed` feature. Rust compiles the protocol to native instructions.
+AWS-LC supplies optimised native kernels where supported. No local
+assembly or unsafe Rust is required. Web builds use ring, wasm-bindgen and js-sys. Reference implementations are test dependencies only.
+
+Original source and draft specification are under [MIT](https://github.com/forgesworn/fleetwing/blob/main/LICENSE).
+See [vector provenance](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md) for the separate IETF notice.
+Dependencies retain their own licences. No release has been published.
+
+---
+
+# Fleetwing media protocol
+
+**Draft 1 · TheCryptoDonkey · ForgeSworn · MIT**
+
+Fleetwing implements two distinct modes. This document defines how to
+interoperate with this implementation. [RFC 9605](https://www.rfc-editor.org/rfc/rfc9605.html)
+defines the standard wire format. The [signed draft](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md)
+defines a separate, experimental envelope. Its extra bytes break
+interoperability with a standard receiver. Neither mode defines signalling.
+
+## Session contract
+
+Before accepting media, endpoints MUST authenticate the mode, version, suite,
+call, membership epoch, publisher device, track or layer, key identifier
+(KID), intended recipients and exact metadata format. A signed grant also
+pins the device's ephemeral verification key. Use the application labels
+`sframe-rfc9605` and `fleetwing-signed-v1` when negotiating these profiles.
+They are local conventions, with no assigned IETF code points. They add
+zero bytes to each frame. A receiver MUST reject an unexpected mode and
+MUST NOT probe by retrying with weaker settings.
+
+A fresh grant MUST have an independent secret. Use 32 random bytes or
+equivalent key material from an authenticated key schedule. Each KID
+selects exactly one active grant in its session. Never reuse a sending
+key across profiles, streams, layers, devices, epochs or restarts. A relay
+may route by visible KID but MUST NOT be trusted to select permissions.
+Reassemble a whole frame before processing. Reject oversize input before
+buffering. Both profiles cover all encoded bytes. An application that needs
+a clear codec prefix must define how it supplies those bytes as metadata.
+
+## Standard frame
+
+All integers are unsigned and big-endian. Concatenation is written `||`.
+The metadata M is an external byte string. Both endpoints supply it exactly,
+including the empty string when absent. No suite, length, grant, nonce or
+metadata bytes are sent inside a standard frame.
+
+```text
+header = config || extended_KID? || extended_CTR?
+config = (code(KID) << 4) | code(CTR)
+wire   = header || ciphertext || tag[16]
+```
+
+For either integer 0–7, the code equals its value and no extension follows.
+Otherwise let n be its minimum unsigned length in bytes, 1–8. The code is
+7+n, followed by the n bytes in the indicated order. Reject truncation,
+leading zeroes and non-minimal encodings. For KID 291 and counter 8, the
+header is `98 01 23 08`. Headers are 1–17 bytes and remain untrusted until
+authentication. The plaintext can be empty.
+
+| Suite | AEAD | HKDF hash | Key length |
+|---|---|---|---:|
+| 0x0004 | AES-128-GCM | SHA-256 | 16 |
+| 0x0005 | AES-256-GCM | SHA-512 | 32 |
+
+Reject other suites. The following uses HKDF with the chosen hash, empty
+extract salt and two distinct ASCII labels. The final space in each label
+is significant. No zero byte follows either label.
+
+```text
+prk    = HKDF-Extract(empty, base_key)
+ctx    = u64(KID) || u16(suite)
+key    = HKDF-Expand(prk, "SFrame 1.0 Secret key "  || ctx, key_length)
+salt   = HKDF-Expand(prk, "SFrame 1.0 Secret salt " || ctx, 12)
+nonce  = salt XOR (u32(0) || u64(CTR))
+aad    = header || M
+ciphertext, tag = AES-GCM-Seal(key, nonce, plaintext, aad)
+```
+
+Signed mode replaces M with its binding and appends a 64-byte signature
+as specified in [Fleetwing Signed Frames](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md). A new version
+requires new negotiation, independent key material and distinct domains.
+
+## State and failures
+
+- **Install.** A sender owns a single counter starting at zero. Each receiver
+  starts with an empty replay window for that grant. Serialise operations
+  per context. A restarted process MUST obtain a fresh grant if it lost state.
+- **Send.** Enforce sizes first. Charge
+  `ceil(plaintext_len/16) + ceil(aad_len/16) + 1` blocks against a local
+  budget of 2^32. Reserve the counter and charge before calling the provider.
+  Never return reservations, even if sending fails. Rekey before exhaustion
+  or wrap. Retransmit identical bytes without encrypting again.
+- **Receive.** Check lengths, canonical header and KID. With highest accepted
+  counter H, reject a duplicate or a counter C where H ≥ C and H−C ≥ 128.
+  Verify the signature first if required, then authenticate and decrypt with
+  the received header. On success only, advance H if needed, evict counters
+  older than H−127 and mark C accepted. Release only authenticated media
+  under a still-valid grant. A gap never blocks newer media.
+- **Reject.** Discard failed buffers and leave receiver state unchanged.
+  Never reflect detailed errors. Bound unsuccessful opens and traffic
+  independently of the sender budget.
+- **Retire.** Stop sending, discard pending media and retire all contexts
+  on revocation, expiry or membership change. Resume only under newly
+  authenticated grants. A link, reconnect or relay credential cannot restore
+  an old media key.
+
+Local limits are 16–64 bytes of base material, 16 MiB plaintext and 512
+bytes of external metadata including the signed binding where present.
+Signed application metadata is limited to 392 bytes. The block budget
+and replay policy are local limits. Applications may impose lower ones.
+See [test vectors](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md), [conformance checks](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md)
+and [security assumptions](https://github.com/forgesworn/fleetwing/blob/main/SECURITY.md).
+
+---
+
+# Fleetwing Signed Frames, draft 1
+
+**Author TheCryptoDonkey · ForgeSworn · 18 December 2026 · MIT**
+
+This is an experimental open protocol proposal. It has no IETF allocation
+or independent security review. It uses standard SFrame as its inner format.
+Applications must opt in on both ends and authenticate that decision.
+
+## Why add a signature?
+
+[RFC 9605 §7.2](https://www.rfc-editor.org/rfc/rfc9605.html#section-7.2)
+explains why a group member who can decrypt a sender's stream can also
+generate media that passes its symmetric tag check. The goal here is to
+reject media attributed to a different, uncompromised publishing device,
+including when a listener works with the forwarder.
+
+Earlier [SFrame drafts](https://datatracker.ietf.org/doc/draft-omara-sframe/01/)
+also explored signatures. This draft uses an independent signature on
+each encrypted frame. No receiver waits for a later signature or an
+earlier video layer. Loss of one frame need not invalidate another.
+
+## Establish the grant
+
+Before media flows, an authenticated control channel must bind the following
+tuple to one authorised device. The relay cannot choose or amend it.
+
+| Field | Encoding and rule |
+|---|---|
+| Profile | `fleetwing-signed-v1`, mandatory for the lifetime of the grant |
+| Suite | Two-byte unsigned integer, 4 or 5 |
+| Call | 32 fresh random bytes for this occurrence |
+| Epoch | Eight-byte unsigned membership generation |
+| Track | 16 fresh random bytes identifying one grant, device and track or layer |
+| KID | Unsigned 64-bit identifier unique within the active key map |
+| Public key | 32-byte Ed25519 verification key generated for this grant |
+| Permissions | The authorised device, media purpose, scope, expiry and revocation policy |
+
+The device generates an independent random 32-byte Ed25519 signing seed.
+The seed stays on that device. Authenticate ownership of its public key
+through the roster. Install a separate fresh SFrame base key for this track,
+shared only with authorised receivers. Use independent keys for every
+profile. Never reuse a base key or seed across sessions or tracks.
+Provisioning and roster authentication are outside the wire format.
+
+## Encoding
+
+All integers use network byte order. The two quoted strings below are
+ASCII. Each ends in exactly one zero byte, shown as `\0`. The operator
+`||` joins bytes without adding separators. App metadata is an opaque byte
+string of length 0–392. Both endpoints must agree on its exact encoding.
+Keep mutable routing information outside this binding.
+
+```text
+binding = "ForgeSworn SFrame signed v1\0"
+       || u16(suite) || call || u64(epoch) || track || public_key
+       || u16(length(metadata)) || metadata
+
+frame   = RFC9605_Encrypt(base_key, suite, KID, CTR, binding, plaintext)
+message = "ForgeSworn signature v1\0" || SHA256(binding || frame)
+sig     = Ed25519_Sign(signing_seed, message)
+wire    = frame || sig
+```
+
+Here RFC9605_Encrypt denotes the complete operation in
+[RFC 9605 §4.4](https://www.rfc-editor.org/rfc/rfc9605.html#section-4.4).
+Its AEAD additional data is the exact header followed by binding. The
+SFrame portion includes that header, encrypted payload and full tag.
+The hash covers the complete frame to bind all its bytes even against
+a party that knows the symmetric key. Sign the indicated message using
+pure [Ed25519](https://www.rfc-editor.org/rfc/rfc8032.html#section-5.1).
+The wire signature is the raw 64 bytes. The profile sends no public key,
+binding or suite field in-band.
+
+Start CTR at zero and increment for each encryption. Reserve before calling
+the cipher. A failed signature or cancelled send must never cause a counter
+to be reissued. Charge the local SFrame block budget, including the binding.
+Fragment the finished envelope as necessary for transport. Allow room for
+81–97 bytes of total overhead. There is no clear codec prefix in this format.
+
+## Receiver
+
+1. Locate the currently authorised grant for the expected device and track.
+   Require this profile. Rate-limit inputs and bound reassembly.
+2. Split off exactly 64 trailing bytes. Parse a minimal SFrame header,
+   check the pinned KID, tag and payload lengths, and preview the replay
+   window without changing it. Reject an already accepted counter or a
+   counter at least 128 behind the high-water mark.
+3. Rebuild the binding locally. Check the signature over the exact bytes
+   specified above with the pinned key. Reject malformed and weak keys.
+   The Rust reference uses strict Ed25519 verification.
+4. Authenticate and decrypt the inner SFrame with that binding. Commit
+   replay state only after both checks succeed. Release media only if
+   the grant is still current. Discard any failure silently.
+5. Refuse unsigned input in a signed session. Never try alternative
+   algorithms, profiles or plaintext after failure. Stop forwarding and
+   discard stale queues on revocation. A re-grant needs fresh keys and track.
+
+## Costs and limits
+
+- Signing once before forwarding adds 64 bytes per frame for each delivered
+  stream. That is 25.6 kbit/s at 50 audio frames/s or 30.72 kbit/s at 60
+  video frames/s. Signing every packet can be substantially more expensive.
+- Signatures are transferable evidence about ciphertext. Anyone with the
+  binding and public key can verify them later. Use short-lived keys and
+  consider this privacy cost before enabling signatures for private calls.
+- A valid signature proves possession of the provisioned signing key. It
+  cannot identify the person physically speaking or prevent synthetic
+  speech, recording, withholding or a compromised publishing device. Live
+  authorisation and time limits remain the application's job. Replay
+  protection alone does not bound how long a first delivery was delayed.
+- Signature verification consumes CPU before GCM authentication. Gate
+  traffic at transport and relay level. Review key substitution, stale
+  rosters, denial of service, cross-protocol use, side channels, device
+  compromise and revocation races independently before deployment.
+
+[AES-128 fixture](https://github.com/forgesworn/fleetwing/blob/main/vectors/signed-v1.json) · [AES-256 fixture](https://github.com/forgesworn/fleetwing/blob/main/vectors/signed-v1-256.json) ·
+[Independent Node implementation](https://github.com/forgesworn/fleetwing/blob/main/scripts/signed-vector.mjs) ·
+[Negative tests](https://github.com/forgesworn/fleetwing/blob/main/tests/signed.rs) · [Measurements](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md)
+
+---
+
+# Security policy
+
+Fleetwing is experimental. There has been no independent protocol audit
+or production certification. Only the latest main revision is maintained.
+Please use [private vulnerability reporting](https://github.com/forgesworn/fleetwing/security/advisories/new).
+Include a revision, platform, expected behaviour and a minimal reproducer
+using public fixture data. Never send call media, credentials or real keys.
+
+## Trust boundary
+
+The endpoints and their authenticated key manager are trusted. Relays can
+observe sizes, timing, key identifiers and counters. Relays can drop, delay
+or reorder frames. An accepted recipient can record or disclose media.
+An untrusted page delivering the client code can obtain plaintext.
+
+Ordinary SFrame shares a symmetric key with recipients. Any holder can
+produce authenticated media. Signed mode aims to bind each frame to one
+pinned device even when a recipient knows the media key. It depends on
+independent signing seeds, authentic grants and timely revocation.
+Signatures can disclose evidence of authorship to third parties.
+Neither mode authenticates a human or establishes group membership.
+
+The application owns key distribution, secure storage, secure randomness,
+revocation, failed-open limits, bounded reassembly, replay state lifetime
+and protection against denial of service. Limit exposure to compromised
+keys through short-lived grants and fresh keys on membership changes.
+No forward secrecy or post-compromise recovery is provided by this library
+alone. Never seed a grant from a room link or password. Keep diagnostic
+errors local. Follow [the protocol](https://github.com/forgesworn/fleetwing/blob/main/SPEC.md) before integrating.
+
+Independent review should cover the signed transcript and key schedule,
+downgrade resistance, concurrent grants, lifecycle and side channels.
+Cross-implementation tests cannot establish those properties.
+
+---
+
+# Verifying Fleetwing
+
+Use a clean checkout. Record the full Git revision, toolchain versions and
+platform with any report. All keys and media in these fixtures are synthetic.
+
+| Check | Command | What a pass establishes |
+|---|---|---|
+| Offline evidence | `ci/evidence` | Recompute the committed native summary, validate measurement inputs, check generated docs and reject altered examples of the evidence |
+| Rust and Node | `scripts/verify.sh` | Formatting, Clippy, release and default tests, Rustdoc, README example, signed frames from a separate implementation |
+| Corpus provenance | `python3 scripts/check-vectors.py` | Compare exact bytes to the pinned working group JSON |
+| C++ interop | `python3 scripts/cisco.py` | Build the pinned Cisco archive and compare 2,064 frames in both directions |
+| Wasm | `scripts/web.sh` | Generate bindings, run both RFC GCM cases and both signed fixtures, check invalid inputs and replay handling |
+| Browser | `node scripts/browser.mjs` | Exercise a synthetic sender and ten workers with the generated binding |
+| Native timing | `python3 scripts/compare.py` then `python3 scripts/evidence.py --fresh` | Run all six orders and verify the 56 cases without modifying the tracked data |
+
+Use Python 3.11+, Rust with rustfmt and Clippy, a C toolchain, CMake and
+Node 24. Fetch locked dependencies first for offline Rust tests. The corpus
+check and Cisco comparison fetch hash-pinned archives. Cisco also needs
+C++17 and OpenSSL 3. The browser test requires Playwright 1.62.1 and
+its Chromium headless shell. See the [build instructions](https://github.com/forgesworn/fleetwing/blob/main/README.md)
+and [performance methodology](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md).
+
+## Conformance matrix
+
+- [Headers](https://github.com/forgesworn/fleetwing/blob/main/tests/headers.rs) cover all 289 Appendix C.1 examples,
+  minimal lengths, truncation, every configuration byte and 64-bit boundaries.
+- [Derivation](https://github.com/forgesworn/fleetwing/blob/main/src/crypto.rs) and [cipher cases](https://github.com/forgesworn/fleetwing/blob/main/src/tests.rs) cover
+  the two Appendix C.3 GCM suites, exact key, salt, nonce and ciphertext.
+- [State](https://github.com/forgesworn/fleetwing/blob/main/tests/state.rs) covers error paths, metadata, replay and
+  reordering. [Allocation](https://github.com/forgesworn/fleetwing/blob/main/tests/allocation.rs) isolates the steady-state
+  Rust allocator. Provider internals are outside this measurement.
+- [Reference peers](https://github.com/forgesworn/fleetwing/blob/main/tests/interop.rs) compare sframe-rs using RustCrypto
+  on 3,612 frames and six extra large counters. With rtci-sframe using
+  AWS-LC, 3,096 frames are compared and 3,084 opened in each direction.
+  One skipped frame per stream simulates loss.
+- [Signed frames](https://github.com/forgesworn/fleetwing/blob/main/tests/signed.rs) check independent Node-generated
+  bytes, wrong grants, altered metadata, truncated frames, signature and
+  GCM failure, valid retries and independent receivers. One fixture has
+  a valid signature over an invalid GCM tag. Verification must fail
+  without consuming replay state.
+- [Wasm checks](https://github.com/forgesworn/fleetwing/blob/main/scripts/web.mjs) include BigInt handling. Web Crypto
+  code is a restricted benchmark fixture. Avoid using it for live media.
+
+## Independent reproduction
+
+Fork or clone the public mirror at a specific commit. Run the commands above
+on a separate machine. Keep all results, including losses, and share tool
+versions, CPU, load, power mode, deviations, the full commit and the three
+files from `target/` named `environment.json`, `trials.csv` and `native.csv`.
+Check the file digests against that revision and recompute the tables.
+For browser reports include `target/browser.json` and Chromium version.
+A fresh run by another team should identify who ran it and how they built
+each peer. CI and local reproduction alone cannot establish independent
+review, global speed leadership or production security.
+
+---
+
+# Test material
+
+[The SFrame working group corpus](https://github.com/sframe-wg/sframe/blob/025d568a506937c901af8e7f0a663f39aeaf67ad/test-vectors/test-vectors.json)
+is the JSON edition referenced by [RFC 9605 Appendix C](https://www.rfc-editor.org/rfc/rfc9605.html#appendix-C).
+The offline subset includes all 289 header encodings in decimal KID,
+decimal CTR and hexadecimal wire order, plus both complete GCM cases.
+See [the IETF notice](https://github.com/forgesworn/fleetwing/blob/main/vectors/LICENSE-IETF). The parser reads the integers without
+floating point conversion. Run `python3 scripts/check-vectors.py` to check
+the upstream hash and both files.
+
+`signed-v1.json` and `signed-v1-256.json` are separate ForgeSworn test cases for the experimental
+profile. Regenerate it independently of Rust with
+`node scripts/signed-vector.mjs --write`. Omit the flag to verify it.
+The valid signature over a bad tag exercises the second authentication step.
+
+Suite 5 covers the largest KID, counter 256, binary plaintext and a full
+392-byte metadata field. Both fixtures use an epoch above 2^53.
+
+Every key in these files is public test data. Never use one in a call.
+
+---
+
+# Fleetwing performance
+
+**Apple M4 Max · macOS arm64 · 18 December 2026 · Rust 1.99.0**
+
+The in-place implementation had the lowest median in all 16 comparisons
+on this machine. With an extra copy on each operation it led in 12.
+Cisco was faster than the copying path for both operations on 128 KiB
+frames in both suites. The in-place path also lost some tail comparisons.
+Tiny differences can fall within a clock tick. These are project measurements
+on specific hardware. Independent replication is outstanding.
+
+## Native results
+
+Each count compares Fleetwing against the lowest value among the four
+peer configurations. There are two suites, four sizes and two directions.
+The signed profile adds a different security check and is excluded from
+the rankings. The tables preserve the arithmetic precision of the medians.
+Measurement resolution is coarser.
+
+<!-- results -->
+| Fleetwing path | Percentile | Faster | Tied | Slower |
+|---|---|---:|---:|---:|
+| rfc | p50 | 16 | 0 | 0 |
+| rfc | p95 | 15 | 0 | 1 |
+| rfc | p99 | 12 | 0 | 4 |
+| copy | p50 | 12 | 0 | 4 |
+| copy | p95 | 13 | 0 | 3 |
+| copy | p99 | 13 | 0 | 3 |
+
+### AES-128-GCM
+
+| Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |
+|---|---:|---:|---:|---:|
+| rfc | 0.1045 / 0.1250 | 0.2080 / 0.2080 | 1.5000 / 1.5000 | 11.3745 / 11.1665 |
+| copy | 0.1250 / 0.1250 | 0.2080 / 0.2080 | 1.6665 / 1.6670 | 13.6245 / 12.5000 |
+| cisco | 0.5000 / 0.5000 | 0.5830 / 0.5830 | 1.9375 / 1.9170 | 12.2910 / 12.1455 |
+| rtci | 0.1670 / 0.1670 | 0.2500 / 0.2705 | 1.7085 / 1.7085 | 13.6460 / 12.8545 |
+| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.4165 | 2.3540 / 2.5830 | 18.4170 / 19.2710 |
+| sframe-rs-rustcrypto | 0.2080 / 0.2500 | 0.3750 / 0.4170 | 2.6665 / 2.8340 | 20.9585 / 21.5005 |
+| signed | 9.0415 / 20.7710 | 9.5000 / 21.1665 | 15.7710 / 27.4580 | 63.6665 / 75.3745 |
+
+### AES-256-GCM
+
+| Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |
+|---|---:|---:|---:|---:|
+| rfc | 0.0840 / 0.1250 | 0.2080 / 0.2085 | 1.7915 / 1.7500 | 13.6250 / 13.2915 |
+| copy | 0.1250 / 0.1250 | 0.2295 / 0.2295 | 1.9375 / 1.9375 | 15.8125 / 14.6040 |
+| cisco | 0.4580 / 0.4585 | 0.5830 / 0.5830 | 2.2080 / 2.1670 | 14.4380 / 14.2500 |
+| rtci | 0.1665 / 0.1670 | 0.2705 / 0.2920 | 1.9795 / 1.9795 | 15.8750 / 14.9790 |
+| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.3955 | 2.4165 / 2.5835 | 19.1250 / 19.8750 |
+| sframe-rs-rustcrypto | 0.2705 / 0.3125 | 0.4590 / 0.5000 | 3.1045 / 3.3125 | 24.0835 / 24.6670 |
+| signed | 9.0620 / 20.7915 | 9.5415 / 21.2500 | 16.0420 / 27.7290 | 65.8335 / 77.4790 |
+<!-- /results -->
+
+## What was timed
+
+- **rfc** uses one reusable buffer with 17 bytes of headroom. **copy** adds
+  a payload copy before sealing and a wire copy before opening. Both include
+  replay protection. Fleetwing uses AWS-LC through aws-lc-rs 1.20.0.
+  The Rust allocator test counts no steady-state Rust allocations. Native
+  provider internals and caller buffers are outside that test.
+- **cisco** uses the [C++ Context API](https://github.com/cisco/sframe/tree/6a37f061f4eda0c6594c91ecf99b5ff498c8c124)
+  built with CMake Release, Apple Clang 21 and OpenSSL 3.6.4.
+  **rtci** uses [rtci-sframe 1.1.0](https://docs.rs/rtci-sframe/1.1.0/)
+  with AWS-LC and reusable vectors. **sframe-rs** uses
+  [version 2.1.1](https://docs.rs/sframe/2.1.1/) with its view API
+  and two different providers in separate executables. All peers use
+  ordinary public APIs, without adding any external replay checks.
+  The implementations differ in policy, buffer layout and key lookup.
+- **signed** adds the binding, SHA-256 and Ed25519 to the in-place path.
+  Each signature adds 64 bytes, equivalent to 25.6 kbit/s at 50 frames/s.
+  This cost matters especially for audio.
+
+The harness uses KID 291, a 32-byte fixture key per case, counter zero
+onwards and 16 bytes of application metadata. Six trials cover every order
+of the three executables. Within each executable the case order is fixed.
+Each case has 500 warm-ups and 5,000 timed seal/open pairs. We report the
+median of six nearest-rank quantiles in each direction. Each operation
+includes clock overhead. Timing steps are about 42 ns. CPU load, power state
+and scheduling were uncontrolled. Key setup, codec, transport and JS are
+excluded. A faster provider or avoiding copies can change the ranking.
+
+[All M4 quantiles](https://github.com/forgesworn/fleetwing/blob/main/docs/results/native.csv) · [336 trial rows](https://github.com/forgesworn/fleetwing/blob/main/docs/results/trials.csv) ·
+[Build environment and source hashes](https://github.com/forgesworn/fleetwing/blob/main/docs/results/environment.json) ·
+[Secondary M1 run under load](https://github.com/forgesworn/fleetwing/blob/main/docs/results/m1/native.csv) ·
+[M1 trials](https://github.com/forgesworn/fleetwing/blob/main/docs/results/m1/trials.csv) · [M1 environment](https://github.com/forgesworn/fleetwing/blob/main/docs/results/m1/environment.json)
+
+## Synthetic 60 fps browser trial
+
+One sender encrypted 600 frames for ten dedicated workers on the same
+M4 Max, in each of four modes. Every 120th frame was 128 KiB, the rest
+16 KiB. This is approximately 8.32 Mbit/s of encoded payload. Each worker
+checked every decrypted byte before acknowledgement. The table shows
+milliseconds. All ten runs from the start of sealing to the last local
+acknowledgement, including copies, scheduling and checks. A frame is late
+if that acknowledgement misses its scheduled 16.67 ms deadline, including
+any late start.
+
+<!-- browser -->
+Chromium 151.0.7922.34
+
+| Mode | Seal p95 | One open p95 | All ten p95 | All ten p99 | Maximum | Late / 600 |
+|---|---:|---:|---:|---:|---:|---:|
+| Wasm standard | 1.000 | 0.990 | 4.075 | 4.665 | 10.150 | 0 |
+| Wasm signed | 1.445 | 1.455 | 4.905 | 5.790 | 13.510 | 1 |
+| Web Crypto standard | 0.140 | 0.100 | 1.230 | 1.595 | 3.375 | 0 |
+| Web Crypto signed | 0.380 | 0.490 | 2.465 | 3.070 | 4.970 | 0 |
+<!-- /browser -->
+
+The [M4 report](https://github.com/forgesworn/fleetwing/blob/main/docs/results/browser.json) and [earlier M1 report](https://github.com/forgesworn/fleetwing/blob/main/docs/results/m1/browser.json)
+include one run per mode. Web Crypto is an ordered test fixture with fixed
+KID 291 and limited counters. It lacks the production replay window and
+general header parser. It is unsuitable for real calls. The Wasm binding
+copies across the JS boundary. These synthetic runs exclude capture,
+encode, packet loss, WAN, relay, decode and display. A game needs an
+end-to-end input-to-display trial on the intended devices and network.
+
+## Reproduce
+
+Use a quiet machine. See [prerequisites and conformance](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md).
+The pinned Cisco archive is downloaded during the comparison. Benchmark
+output stays in `target/` until deliberately recorded.
+
+```sh
+python3 scripts/compare.py
+python3 scripts/evidence.py --fresh
+scripts/web.sh
+node scripts/browser.mjs
+```
+
+Run `ci/evidence` to check the saved inputs, rows, medians, rankings and
+documentation offline. Hashes tie the recorded run to its sources. They
+do not attest to the tester or establish that a measurement was honest.
+
+---
+
+# Fleetwing by ForgeSworn
+
+Work on Forge. GitHub mirrors the main branch. Keep personal plans, hostnames,
+customer data, keys and call captures outside this repository. Public fixture
+keys must stay synthetic. Author TheCryptoDonkey. Original work uses MIT.
+
+Start with README.md, SPEC.md, docs/signed-v1.md and SECURITY.md. Use British
+English. Keep standard SFrame and the opt-in signed draft separate. Preserve
+the exact domain strings, minimal encodings, replay checks and single-owner
+counters. No fallback after a failed check. Use established crypto providers.
+
+Run scripts/verify.sh. See docs/testing.md for cross-language and browser
+commands. Changes to the measured sources require fresh measurements before
+updating the evidence. Keep raw trials and state the machine. A benchmark is
+only evidence for that setup. Generate llms.txt and llms-full.txt with
+python3 scripts/discovery.py --write after editing docs. Never publish a
+package or create a release as part of a test.

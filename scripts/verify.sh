@@ -8,3 +8,4 @@ cargo test --locked
 cargo test --locked --all-features --release
 RUSTDOCFLAGS='-D warnings' cargo doc --locked --all-features --no-deps
 node scripts/signed-vector.mjs
+ci/evidence

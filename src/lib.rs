@@ -1,4 +1,4 @@
-//! ForgeSworn SFrame. One sender or receiver per fresh, independently keyed stream.
+//! Fleetwing by ForgeSworn. RFC 9605 media frame encryption. One sender or receiver per fresh, independently keyed stream.
 //!
 //! This library supplies no key exchange. Never repeat a sending base key, even on
 //! reconnect or after process restart. Rotate keys before retiring either context.
@@ -12,10 +12,14 @@ mod replay;
 #[cfg(feature = "signed")]
 pub mod signed;
 
+#[cfg(not(target_arch = "wasm32"))]
+use aws_lc_rs as provider;
 use core::fmt;
 use crypto::Context;
 pub use header::{Header, MAX_HEADER};
-use ring::aead;
+use provider::aead;
+#[cfg(target_arch = "wasm32")]
+use ring as provider;
 use zeroize::Zeroize;
 
 /// Both supported suites carry a full 128-bit authentication tag.
@@ -99,7 +103,7 @@ pub struct Receiver {
     window: replay::Window,
 }
 
-// ring accepts contiguous AAD. Only the small metadata field is copied.
+// Both providers accept contiguous AAD. Only the small metadata field is copied.
 // With no metadata we authenticate the original header directly.
 #[inline]
 fn aad<'a>(

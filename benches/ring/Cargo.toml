@@ -10,6 +10,7 @@ publish = false
 signed = ["forgesworn-sframe/signed"]
 
 [dependencies]
+rtci-sframe = { version = "=1.1.0", default-features = false, features = ["crypto-aws-lc-rs"] }
 forgesworn-sframe = { path = "../.." }
 sframe = { version = "=2.1.1", default-features = false, features = ["ring"] }
 

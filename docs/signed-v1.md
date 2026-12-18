@@ -1,4 +1,4 @@
-# ForgeSworn signed SFrame profile, draft 1
+# Fleetwing Signed Frames, draft 1
 
 **Author TheCryptoDonkey · ForgeSworn · 18 December 2026 · MIT**
 
@@ -26,7 +26,7 @@ tuple to one authorised device. The relay cannot choose or amend it.
 
 | Field | Encoding and rule |
 |---|---|
-| Profile | Exactly this version, mandatory for the lifetime of the grant |
+| Profile | `fleetwing-signed-v1`, mandatory for the lifetime of the grant |
 | Suite | Two-byte unsigned integer, 4 or 5 |
 | Call | 32 fresh random bytes for this occurrence |
 | Epoch | Eight-byte unsigned membership generation |
@@ -113,6 +113,6 @@ Fragment the finished envelope as necessary for transport. Allow room for
   rosters, denial of service, cross-protocol use, side channels, device
   compromise and revocation races independently before deployment.
 
-[Known-answer fixture](../vectors/signed-v1.json) ·
+[AES-128 fixture](../vectors/signed-v1.json) · [AES-256 fixture](../vectors/signed-v1-256.json) ·
 [Independent Node implementation](../scripts/signed-vector.mjs) ·
 [Negative tests](../tests/signed.rs) · [Measurements](performance.md)

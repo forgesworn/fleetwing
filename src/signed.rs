@@ -4,9 +4,9 @@
 //! grant. Do not allow the relay to select the public key or disable signatures.
 //! This outer envelope is a ForgeSworn extension, separate from RFC 9605.
 
+use crate::provider::digest;
 use crate::{Error, MAX_METADATA, Suite};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
-use ring::digest;
 
 /// Extra wire bytes beyond the standard SFrame.
 pub const SIGNATURE_LEN: usize = 64;

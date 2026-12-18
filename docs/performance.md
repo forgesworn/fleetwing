@@ -1,120 +1,133 @@
-# ForgeSworn SFrame performance
+# Fleetwing performance
 
-**18 December 2026 · Apple M1 · macOS arm64 · Rust 1.94.1**
+**Apple M4 Max · macOS arm64 · 18 December 2026 · Rust 1.99.0**
 
-The fastest native implementation depended on the size of the frame.
-For small audio frames ForgeSworn spent about 0.125 µs per operation.
-At 128 KiB Cisco's OpenSSL implementation had the lowest median. The
-optional signature changes both the cost and the security property.
+The in-place implementation had the lowest median in all 16 comparisons
+on this machine. With an extra copy on each operation it led in 12.
+Cisco was faster than the copying path for both operations on 128 KiB
+frames in both suites. The in-place path also lost some tail comparisons.
+Tiny differences can fall within a clock tick. These are project measurements
+on specific hardware. Independent replication is outstanding.
 
-## Native measurements
+## Native results
 
-Each cell gives median seal / open time in **microseconds**, AES-128-GCM.
-Lower is faster. All implementations used the same 16 bytes of application
-metadata, KID 291, key size, counter sequence and payload sizes.
+Each count compares Fleetwing against the lowest value among the four
+peer configurations. There are two suites, four sizes and two directions.
+The signed profile adds a different security check and is excluded from
+the rankings. The tables preserve the arithmetic precision of the medians.
+Measurement resolution is coarser.
 
-| Implementation | 80 B | 1,200 B | 16 KiB | 128 KiB |
+<!-- results -->
+| Fleetwing path | Percentile | Faster | Tied | Slower |
+|---|---|---:|---:|---:|
+| rfc | p50 | 16 | 0 | 0 |
+| rfc | p95 | 15 | 0 | 1 |
+| rfc | p99 | 12 | 0 | 4 |
+| copy | p50 | 12 | 0 | 4 |
+| copy | p95 | 13 | 0 | 3 |
+| copy | p99 | 13 | 0 | 3 |
+
+### AES-128-GCM
+
+| Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |
 |---|---:|---:|---:|---:|
-| ForgeSworn in place | 0.125 / 0.125 | 0.292 / 0.292 | 2.583 / 2.708 | 19.875 / 20.792 |
-| ForgeSworn with copies | 0.125 / 0.125 | 0.292 / 0.333 | 2.833 / 2.958 | 22.000 / 21.709 |
-| sframe-rs with ring | 0.291 / 0.333 | 0.458 / 0.542 | 2.916 / 3.333 | 23.125 / 25.125 |
-| sframe-rs with RustCrypto | 0.292 / 0.375 | 0.584 / 0.708 | 4.625 / 4.958 | 34.417 / 35.500 |
-| Cisco with OpenSSL | 0.791 / 0.750 | 0.916 / 0.916 | 2.791 / 2.750 | 17.166 / 16.917 |
-| ForgeSworn signed draft | 13.708 / 37.583 | 14.958 / 39.750 | 23.000 / 47.167 | 87.958 / 112.791 |
+| rfc | 0.1045 / 0.1250 | 0.2080 / 0.2080 | 1.5000 / 1.5000 | 11.3745 / 11.1665 |
+| copy | 0.1250 / 0.1250 | 0.2080 / 0.2080 | 1.6665 / 1.6670 | 13.6245 / 12.5000 |
+| cisco | 0.5000 / 0.5000 | 0.5830 / 0.5830 | 1.9375 / 1.9170 | 12.2910 / 12.1455 |
+| rtci | 0.1670 / 0.1670 | 0.2500 / 0.2705 | 1.7085 / 1.7085 | 13.6460 / 12.8545 |
+| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.4165 | 2.3540 / 2.5830 | 18.4170 / 19.2710 |
+| sframe-rs-rustcrypto | 0.2080 / 0.2500 | 0.3750 / 0.4170 | 2.6665 / 2.8340 | 20.9585 / 21.5005 |
+| signed | 9.0415 / 20.7710 | 9.5000 / 21.1665 | 15.7710 / 27.4580 | 63.6665 / 75.3745 |
 
-The signed row adds Ed25519 signing, SHA-256 over the binding and full
-ciphertext, and signature verification. Its extra bandwidth cost is
-particularly relevant to small audio frames. At 50 frames/s the extra
-64 bytes per frame add 25.6 kbit/s per stream.
+### AES-256-GCM
 
-**Tail latency** in microseconds for a 16 KiB frame, seal / open.
+| Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |
+|---|---:|---:|---:|---:|
+| rfc | 0.0840 / 0.1250 | 0.2080 / 0.2085 | 1.7915 / 1.7500 | 13.6250 / 13.2915 |
+| copy | 0.1250 / 0.1250 | 0.2295 / 0.2295 | 1.9375 / 1.9375 | 15.8125 / 14.6040 |
+| cisco | 0.4580 / 0.4585 | 0.5830 / 0.5830 | 2.2080 / 2.1670 | 14.4380 / 14.2500 |
+| rtci | 0.1665 / 0.1670 | 0.2705 / 0.2920 | 1.9795 / 1.9795 | 15.8750 / 14.9790 |
+| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.3955 | 2.4165 / 2.5835 | 19.1250 / 19.8750 |
+| sframe-rs-rustcrypto | 0.2705 / 0.3125 | 0.4590 / 0.5000 | 3.1045 / 3.3125 | 24.0835 / 24.6670 |
+| signed | 9.0620 / 20.7915 | 9.5415 / 21.2500 | 16.0420 / 27.7290 | 65.8335 / 77.4790 |
+<!-- /results -->
 
-| Implementation | p95 | p99 |
-|---|---:|---:|
-| ForgeSworn in place | 2.667 / 2.792 | 2.750 / 2.916 |
-| ForgeSworn with copies | 3.083 / 3.166 | 5.292 / 5.708 |
-| sframe-rs with ring | 3.042 / 3.500 | 4.417 / 5.250 |
-| sframe-rs with RustCrypto | 5.000 / 5.333 | 7.000 / 6.250 |
-| Cisco with OpenSSL | 2.875 / 2.834 | 3.250 / 3.041 |
-| ForgeSworn signed draft | 24.667 / 50.125 | 29.833 / 71.916 |
+## What was timed
 
-[Complete results](results/native.csv) include both GCM suites and all
-three quantiles. [Individual trials](results/trials.csv) retain variability.
+- **rfc** uses one reusable buffer with 17 bytes of headroom. **copy** adds
+  a payload copy before sealing and a wire copy before opening. Both include
+  replay protection. Fleetwing uses AWS-LC through aws-lc-rs 1.20.0.
+  The Rust allocator test counts no steady-state Rust allocations. Native
+  provider internals and caller buffers are outside that test.
+- **cisco** uses the [C++ Context API](https://github.com/cisco/sframe/tree/6a37f061f4eda0c6594c91ecf99b5ff498c8c124)
+  built with CMake Release, Apple Clang 21 and OpenSSL 3.6.4.
+  **rtci** uses [rtci-sframe 1.1.0](https://docs.rs/rtci-sframe/1.1.0/)
+  with AWS-LC and reusable vectors. **sframe-rs** uses
+  [version 2.1.1](https://docs.rs/sframe/2.1.1/) with its view API
+  and two different providers in separate executables. All peers use
+  ordinary public APIs, without adding any external replay checks.
+  The implementations differ in policy, buffer layout and key lookup.
+- **signed** adds the binding, SHA-256 and Ed25519 to the in-place path.
+  Each signature adds 64 bytes, equivalent to 25.6 kbit/s at 50 frames/s.
+  This cost matters especially for audio.
 
-### Method
+The harness uses KID 291, a 32-byte fixture key per case, counter zero
+onwards and 16 bytes of application metadata. Six trials cover every order
+of the three executables. Within each executable the case order is fixed.
+Each case has 500 warm-ups and 5,000 timed seal/open pairs. We report the
+median of six nearest-rank quantiles in each direction. Each operation
+includes clock overhead. Timing steps are about 42 ns. CPU load, power state
+and scheduling were uncontrolled. Key setup, codec, transport and JS are
+excluded. A faster provider or avoiding copies can change the ranking.
 
-Three serial trials rotate executable order. Each case uses 500 warm-ups
-and 5,000 timed frame pairs per trial. Report the median of three
-nearest-rank percentiles. Each operation includes a monotonic clock
-measurement. The clock advances in roughly 42 ns steps here. Small differences
-of a tick are inconclusive. CPU scheduling, frequency and competing work
-were uncontrolled. No key derivation, transport or codec time is included.
-
-The native build used ring 0.17.14. The executable contained ARM AES and
-GCM assembly kernels. No custom cryptographic assembly was added.
-sframe-rs 2.1.1 used its public view API with reusable vectors and two
-different providers. Cisco SFrame at
-[6a37f06](https://github.com/cisco/sframe/tree/6a37f061f4eda0c6594c91ecf99b5ff498c8c124)
-used the public Context API, CMake Release and OpenSSL 3.6.4.
-The ForgeSworn copy row includes a full payload copy before seal and a
-wire copy before open. The in-place path reserves headroom. ForgeSworn
-checks its replay window in all rows. The peers were timed using their
-ordinary decrypt paths without an extra replay validator.
-An isolated allocation test observed no Rust heap activity in steady-state
-native seal and open. That test excludes caller allocation and JS copies.
+[All M4 quantiles](results/native.csv) · [336 trial rows](results/trials.csv) ·
+[Build environment and source hashes](results/environment.json) ·
+[Secondary M1 run under load](results/m1/native.csv) ·
+[M1 trials](results/m1/trials.csv) · [M1 environment](results/m1/environment.json)
 
 ## Synthetic 60 fps browser trial
 
-One headless Chromium 151.0.7922.34 instance ran a sender and ten dedicated
-receiver workers on the same M1. Each trial sent 600 frames at scheduled
-16.67 ms intervals, with a 128 KiB frame every 120 frames and 16 KiB
-otherwise. That models about 8.32 Mbit/s of encoded payload. The sender
-sealed once per frame and posted the same ciphertext to each worker.
-Every worker verified every plaintext byte before acknowledging receipt.
+One sender encrypted 600 frames for ten dedicated workers on the same
+M4 Max, in each of four modes. Every 120th frame was 128 KiB, the rest
+16 KiB. This is approximately 8.32 Mbit/s of encoded payload. Each worker
+checked every decrypted byte before acknowledgement. The table shows
+milliseconds. All ten runs from the start of sealing to the last local
+acknowledgement, including copies, scheduling and checks. A frame is late
+if that acknowledgement misses its scheduled 16.67 ms deadline, including
+any late start.
 
-Times below are **milliseconds**. All ten measures the interval from the
-start of sealing to the final local acknowledgement, including copies,
-worker scheduling and content checks. The late count uses the scheduled
-deadline for each frame, including any late start.
+<!-- browser -->
+Chromium 151.0.7922.34
 
 | Mode | Seal p95 | One open p95 | All ten p95 | All ten p99 | Maximum | Late / 600 |
 |---|---:|---:|---:|---:|---:|---:|
-| Wasm standard | 0.295 | 0.715 | 2.895 | 5.725 | 19.275 | 1 |
-| Wasm signed | 0.425 | 1.170 | 3.590 | 11.815 | 38.285 | 4 |
-| Web Crypto standard | 0.105 | 0.115 | 0.855 | 1.845 | 32.640 | 2 |
-| Web Crypto signed | 0.320 | 0.485 | 3.010 | 8.145 | 23.290 | 1 |
+| Wasm standard | 1.000 | 0.990 | 4.075 | 4.665 | 10.150 | 0 |
+| Wasm signed | 1.445 | 1.455 | 4.905 | 5.790 | 13.510 | 1 |
+| Web Crypto standard | 0.140 | 0.100 | 1.230 | 1.595 | 3.375 | 0 |
+| Web Crypto signed | 0.380 | 0.490 | 2.465 | 3.070 | 4.970 | 0 |
+<!-- /browser -->
 
-[Raw browser measurements](results/browser.json). All four trials completed
-6,000 deliveries each. An [earlier Wasm trial](results/wasm-first.json)
-with a different byte-check loop and worker dispatch had one standard
-and five signed late frames. Each run includes startup effects. The
-worker trial includes only five large frames per mode. Treat it as a short
-feasibility check. The Web Crypto fixture has a fixed KID, ordered input
-and a 16-bit test counter ceiling. The Wasm binding runs the full core.
-The Web Crypto timings justify evaluating an accelerated browser backend
-that preserves the full state machine and strict validation.
-
-For a game broadcast, encrypt each complete encoded frame once per
-quality layer. A relay can replicate the result. Any transcoding or
-mixing must occur at an authorised endpoint. The 60 fps interval is a
-cadence reference. A missed local deadline does not establish a dropped
-display frame. These measurements include no game, capture, encoding,
-network, decoding, audio synchronisation or presentation. A physical
-end-to-end trial must measure those stages and their effect on gameplay.
+The [M4 report](results/browser.json) and [earlier M1 report](results/m1/browser.json)
+include one run per mode. Web Crypto is an ordered test fixture with fixed
+KID 291 and limited counters. It lacks the production replay window and
+general header parser. It is unsuitable for real calls. The Wasm binding
+copies across the JS boundary. These synthetic runs exclude capture,
+encode, packet loss, WAN, relay, decode and display. A game needs an
+end-to-end input-to-display trial on the intended devices and network.
 
 ## Reproduce
 
-Run from the repository root. Use a quiet machine and record the toolchain,
-CPU and operating system. The comparison fetches a pinned Cisco archive and
-requires CMake, a C++17 compiler, OpenSSL 3, Python 3 and Cargo. It reuses
-the worktree target directory. For the browser test make Playwright 1.62.1
-and its Chromium binary available to Node, then use the Wasm prerequisites
-in the [README](../README.md).
+Use a quiet machine. See [prerequisites and conformance](testing.md).
+The pinned Cisco archive is downloaded during the comparison. Benchmark
+output stays in `target/` until deliberately recorded.
 
 ```sh
 python3 scripts/compare.py
+python3 scripts/evidence.py --fresh
 scripts/web.sh
 node scripts/browser.mjs
 ```
 
-New results land under `target/`. The recorded results remain unchanged.
+Run `ci/evidence` to check the saved inputs, rows, medians, rankings and
+documentation offline. Hashes tie the recorded run to its sources. They
+do not attest to the tester or establish that a measurement was honest.

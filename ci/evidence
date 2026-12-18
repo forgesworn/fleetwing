@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+python3 -B scripts/evidence.py
+python3 -B scripts/test-evidence.py
+python3 -B scripts/discovery.py
