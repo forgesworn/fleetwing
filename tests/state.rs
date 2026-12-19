@@ -121,3 +121,68 @@ fn unknown_suite_bad_key_and_epoch_replacement() {
     let mut rx = Receiver::new(SUITE, 1, &[4; 32]).unwrap();
     assert_eq!(rx.open_in_place(&mut wire, &[]).unwrap(), b"frame");
 }
+
+#[test]
+fn out_of_place_matches_in_place_and_zeroises_on_failure() {
+    let key = [7u8; 32];
+    let mut tx_in = Sender::new(SUITE, 291, &key).unwrap();
+    let mut tx_out = Sender::new(SUITE, 291, &key).unwrap();
+    let mut rx = Receiver::new(SUITE, 291, &key).unwrap();
+    let plain = b"out-of-place payload";
+    let meta = b"meta-tag";
+
+    // BufferTooSmall must not consume counter or block budget.
+    let before = tx_out.blocks_left();
+    let mut too_small = [0u8; 3 + 20 + 15];
+    assert_eq!(
+        tx_out.seal_into(plain, meta, &mut too_small),
+        Err(Error::BufferTooSmall)
+    );
+    assert_eq!(tx_out.blocks_left(), before);
+
+    let mut out = [0u8; OVERHEAD + 20];
+    let wire_out = tx_out.seal_into(plain, meta, &mut out).unwrap().to_vec();
+    let wire_in = seal(&mut tx_in, plain, meta);
+    assert_eq!(wire_out, wire_in);
+
+    // Output too small clears the supplied buffer and leaves replay state untouched.
+    let mut short = [0xeeu8; 19];
+    assert_eq!(
+        rx.open_into(&wire_out, meta, &mut short),
+        Err(Error::BufferTooSmall)
+    );
+    assert!(short.iter().all(|&b| b == 0));
+
+    // Truncated / non-canonical / wrong-KID / oversize errors clear the entire reusable buffer.
+    let mut wide = [0xeeu8; 64];
+    assert_eq!(
+        rx.open_into(&[0x90, 0x01], meta, &mut wide),
+        Err(Error::Truncated)
+    );
+    assert!(wide.iter().all(|&b| b == 0));
+
+    wide.fill(0xee);
+    assert_eq!(
+        rx.open_into(
+            &[0x80, 0x05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            meta,
+            &mut wide
+        ),
+        Err(Error::NonCanonical)
+    );
+    assert!(wide.iter().all(|&b| b == 0));
+
+    // Auth failure zeroises the entire destination slice (not just the payload prefix).
+    wide.fill(0xee);
+    assert_eq!(
+        rx.open_into(&wire_out, b"wrong", &mut wide),
+        Err(Error::Authentication)
+    );
+    assert!(wide.iter().all(|&b| b == 0));
+
+    // Valid open succeeds, and a subsequent replay clears the previous plaintext in `wide`.
+    let opened = rx.open_into(&wire_out, meta, &mut wide).unwrap();
+    assert_eq!(opened, plain);
+    assert_eq!(rx.open_into(&wire_out, meta, &mut wide), Err(Error::Replay));
+    assert!(wide.iter().all(|&b| b == 0));
+}

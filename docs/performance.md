@@ -1,13 +1,14 @@
 # Fleetwing performance
 
-**Apple M4 Max · macOS arm64 · 18 December 2026 · Rust 1.99.0**
+**Apple M4 Max · macOS arm64 · 19 December 2026 · Rust 1.99.0**
 
-The in-place implementation had the lowest median in all 16 comparisons
-on this machine. With an extra copy on each operation it led in 12.
-Cisco was faster than the copying path for both operations on 128 KiB
-frames in both suites. The in-place path also lost some tail comparisons.
-Tiny differences can fall within a clock tick. These are project measurements
-on specific hardware. Independent replication is outstanding.
+Both the in-place path (`rfc`) and the single-pass out-of-place path (`copy`,
+using `seal_into` and `open_into`) had the lowest median, p95 and p99 in all
+16 comparisons on this M4 Max run. On the secondary Apple M1 run, both paths
+led all 16 comparisons at p50 and p95, while `rfc` trailed `rtci-sframe` at
+p99 on two 128 KiB AES-256 cases. Tiny differences can fall within a clock
+tick. These are project measurements on specific hardware. Independent
+replication is outstanding.
 
 ## Native results
 
@@ -21,49 +22,52 @@ Measurement resolution is coarser.
 | Fleetwing path | Percentile | Faster | Tied | Slower |
 |---|---|---:|---:|---:|
 | rfc | p50 | 16 | 0 | 0 |
-| rfc | p95 | 15 | 0 | 1 |
-| rfc | p99 | 12 | 0 | 4 |
-| copy | p50 | 12 | 0 | 4 |
-| copy | p95 | 13 | 0 | 3 |
-| copy | p99 | 13 | 0 | 3 |
+| rfc | p95 | 16 | 0 | 0 |
+| rfc | p99 | 16 | 0 | 0 |
+| copy | p50 | 16 | 0 | 0 |
+| copy | p95 | 16 | 0 | 0 |
+| copy | p99 | 16 | 0 | 0 |
 
 ### AES-128-GCM
 
 | Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |
 |---|---:|---:|---:|---:|
-| rfc | 0.1045 / 0.1250 | 0.2080 / 0.2080 | 1.5000 / 1.5000 | 11.3745 / 11.1665 |
-| copy | 0.1250 / 0.1250 | 0.2080 / 0.2080 | 1.6665 / 1.6670 | 13.6245 / 12.5000 |
-| cisco | 0.5000 / 0.5000 | 0.5830 / 0.5830 | 1.9375 / 1.9170 | 12.2910 / 12.1455 |
-| rtci | 0.1670 / 0.1670 | 0.2500 / 0.2705 | 1.7085 / 1.7085 | 13.6460 / 12.8545 |
-| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.4165 | 2.3540 / 2.5830 | 18.4170 / 19.2710 |
-| sframe-rs-rustcrypto | 0.2080 / 0.2500 | 0.3750 / 0.4170 | 2.6665 / 2.8340 | 20.9585 / 21.5005 |
-| signed | 9.0415 / 20.7710 | 9.5000 / 21.1665 | 15.7710 / 27.4580 | 63.6665 / 75.3745 |
+| rfc | 0.0830 / 0.0835 | 0.1670 / 0.1670 | 1.4585 / 1.4580 | 11.3120 / 11.0625 |
+| copy | 0.0830 / 0.0830 | 0.1670 / 0.1670 | 1.5000 / 1.4580 | 11.3125 / 11.0420 |
+| cisco | 0.5000 / 0.5000 | 0.5420 / 0.5625 | 1.8750 / 1.8750 | 12.1665 / 12.0000 |
+| rtci | 0.1660 / 0.1670 | 0.2500 / 0.2500 | 1.7080 / 1.7080 | 13.6245 / 12.7495 |
+| sframe-rs-ring | 0.2080 / 0.2500 | 0.3340 / 0.3750 | 2.2500 / 2.5000 | 17.7915 / 18.8540 |
+| sframe-rs-rustcrypto | 0.1670 / 0.2295 | 0.3750 / 0.4160 | 2.6250 / 2.7915 | 20.7500 / 21.3125 |
+| signed | 8.8750 / 20.4375 | 9.2915 / 20.8335 | 15.5000 / 26.9790 | 60.2295 / 71.4790 |
 
 ### AES-256-GCM
 
 | Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |
 |---|---:|---:|---:|---:|
-| rfc | 0.0840 / 0.1250 | 0.2080 / 0.2085 | 1.7915 / 1.7500 | 13.6250 / 13.2915 |
-| copy | 0.1250 / 0.1250 | 0.2295 / 0.2295 | 1.9375 / 1.9375 | 15.8125 / 14.6040 |
-| cisco | 0.4580 / 0.4585 | 0.5830 / 0.5830 | 2.2080 / 2.1670 | 14.4380 / 14.2500 |
-| rtci | 0.1665 / 0.1670 | 0.2705 / 0.2920 | 1.9795 / 1.9795 | 15.8750 / 14.9790 |
-| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.3955 | 2.4165 / 2.5835 | 19.1250 / 19.8750 |
-| sframe-rs-rustcrypto | 0.2705 / 0.3125 | 0.4590 / 0.5000 | 3.1045 / 3.3125 | 24.0835 / 24.6670 |
-| signed | 9.0620 / 20.7915 | 9.5415 / 21.2500 | 16.0420 / 27.7290 | 65.8335 / 77.4790 |
+| rfc | 0.0830 / 0.0840 | 0.2080 / 0.2080 | 1.7500 / 1.7085 | 13.4585 / 13.0625 |
+| copy | 0.0830 / 0.0830 | 0.2080 / 0.2080 | 1.7500 / 1.7080 | 13.4170 / 13.0625 |
+| cisco | 0.4580 / 0.4580 | 0.5830 / 0.5830 | 2.1455 / 2.1250 | 14.2085 / 14.0210 |
+| rtci | 0.1660 / 0.1670 | 0.2705 / 0.2915 | 2.0000 / 1.9585 | 15.7295 / 14.8335 |
+| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.3750 | 2.3545 / 2.5205 | 18.6040 / 19.3335 |
+| sframe-rs-rustcrypto | 0.2500 / 0.2920 | 0.4580 / 0.5000 | 3.0830 / 3.2500 | 23.8330 / 24.4170 |
+| signed | 8.8545 / 20.4375 | 9.3335 / 20.8545 | 15.7500 / 27.2500 | 63.3955 / 75.1460 |
 <!-- /results -->
 
-On the M4, rtci-sframe had lower p99 times on all four 16 KiB operations.
-For AES-256 opening, the difference was 2.979 versus 4.4795 µs. Cisco led
-at p95 on AES-256 sealing at 128 KiB. A meaningful comparison for a game
+On this M4 Max run (recorded at ~5.0–6.5 system load average), both `rfc` and
+`copy` led all 16 comparisons at p95 and p99. Tail percentiles remain sensitive
+to macOS scheduling and background load: on the secondary M1 run, `rtci-sframe`
+still led `rfc` at p99 on 128 KiB AES-256. A meaningful comparison for a game
 should include the slower frames and the actual buffer layout.
 
 ## What was timed
 
-- **rfc** uses one reusable buffer with 17 bytes of headroom. **copy** adds
-  a payload copy before sealing and a wire copy before opening. Both include
-  replay protection. Fleetwing uses AWS-LC through aws-lc-rs 1.20.0.
-  The Rust allocator test counts no steady-state Rust allocations. Native
-  provider internals and caller buffers are outside that test.
+- **rfc** uses `seal_in_place` and `open_in_place` on one reusable buffer with
+  17 bytes of headroom. **copy** uses `seal_into` and `open_into` with separate
+  input and output buffers, leaving inputs unmodified without headroom via
+  single-pass out-of-place AWS-LC AEAD. Both include replay protection.
+  Fleetwing uses AWS-LC through aws-lc-rs 1.20.0. The Rust allocator test
+  counts no steady-state Rust allocations for either in-place or out-of-place
+  calls. Native provider internals and caller buffers are outside that test.
 - **cisco** uses the [C++ Context API](https://github.com/cisco/sframe/tree/6a37f061f4eda0c6594c91ecf99b5ff498c8c124)
   built with CMake Release, Apple Clang 21 and OpenSSL 3.6.4.
   **rtci** uses [rtci-sframe 1.1.0](https://docs.rs/rtci-sframe/1.1.0/)
@@ -93,11 +97,13 @@ excluded. A faster provider or avoiding copies can change the ranking.
 ## Linux reproduction
 
 [GitHub Actions run 50414511612](https://github.com/forgesworn/fleetwing/actions/runs/50414511612)
-ran the same harness from revision `7b53c0662f61` on a hosted AMD EPYC 9V74
-runner with Rust 1.100.1 and OpenSSL 3.0.13. It had different scheduling,
-compiler and CPU characteristics. This CI reproduction uses our harness
-and carries no third-party endorsement. Later runs can differ. The recorded
-files below remain pinned to this first run.
+ran the harness at earlier revision `7b53c0662f61` on a hosted AMD EPYC 9V74
+runner with Rust 1.100.1 and OpenSSL 3.0.13 (prior to the out-of-place
+`seal_into`/`open_into` and hot-path optimisations). It had different
+scheduling, compiler and CPU characteristics. This CI reproduction uses our
+harness and carries no third-party endorsement. Later runs can differ. The
+recorded files below remain pinned to that earlier run until a fresh Linux CI
+artefact is captured.
 
 <!-- linux -->
 | Fleetwing path | Percentile | Faster | Tied | Slower |
@@ -125,24 +131,27 @@ if that acknowledgement misses its scheduled 16.67 ms deadline, including
 any late start.
 
 <!-- browser -->
-Chromium 151.0.7922.34
+Chromium 160.0.8195.19
 
 | Mode | Seal p95 | One open p95 | All ten p95 | All ten p99 | Maximum | Late / 600 |
 |---|---:|---:|---:|---:|---:|---:|
-| Wasm standard | 1.000 | 0.990 | 4.075 | 4.665 | 10.150 | 0 |
-| Wasm signed | 1.445 | 1.455 | 4.905 | 5.790 | 13.510 | 1 |
-| Web Crypto standard | 0.140 | 0.100 | 1.230 | 1.595 | 3.375 | 0 |
-| Web Crypto signed | 0.380 | 0.490 | 2.465 | 3.070 | 4.970 | 0 |
+| Wasm standard | 1.020 | 1.035 | 4.175 | 4.920 | 12.640 | 0 |
+| Wasm signed | 1.450 | 1.680 | 5.510 | 6.320 | 13.450 | 2 |
+| Web Crypto standard | 0.120 | 0.160 | 1.260 | 2.645 | 3.310 | 0 |
+| Web Crypto signed | 0.335 | 0.465 | 2.250 | 4.140 | 7.195 | 0 |
 <!-- /browser -->
 
 The M4 used the same Wasm build checked under Node on both machines
-(SHA-256 `8e900cea9a61384bfb0e40dac042b82ef6a5408a6db230dbf91113c0dd6db6ba`).
+(176 KiB with `wasm-opt -O3`, SHA-256
+`d741a0558e131dee7aa2c52dc9af247de547c50dff816280ebf42e96281f2a27`), recorded
+under ~2.1 system load average.
 The [M4 report](results/browser.json) and [earlier M1 report](results/m1/browser.json)
 include one run per mode. Web Crypto is an ordered test fixture with fixed
 KID 291 and limited counters. It lacks the production replay window and
 general header parser. It is unsuitable for real calls. The Wasm binding
-copies across the JS boundary. These synthetic runs exclude capture,
-encode, packet loss, WAN, relay, decode and display. A game needs an
+copies across the JS boundary (callers may also use `seal_into` and `open_into`
+to write into reused `Uint8Array` buffers). These synthetic runs exclude
+capture, encode, packet loss, WAN, relay, decode and display. A game needs an
 end-to-end input-to-display trial on the intended devices and network.
 
 ## Reproduce

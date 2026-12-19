@@ -67,3 +67,61 @@ fn every_config_byte_and_every_prefix() {
         check(header, &bytes[..len]);
     }
 }
+
+#[test]
+fn receiver_fast_path_preserves_error_precedence_for_all_kid_widths() {
+    use forgesworn_sframe::{OVERHEAD, Receiver, Sender, Suite};
+    let kids = [
+        0u64,
+        7,
+        8,
+        0xff,
+        0x100,
+        0x01_0000,
+        0x0100_0000,
+        0x01_0000_0000,
+        0x0100_0000_0000,
+        0x01_0000_0000_0000,
+        u64::MAX,
+    ];
+    for kid in kids {
+        let key = [0x55u8; 32];
+        let mut tx = Sender::new(Suite::Aes128GcmSha256, kid, &key).unwrap();
+        let mut rx = Receiver::new(Suite::Aes128GcmSha256, kid, &key).unwrap();
+
+        // Valid round-trip for both in-place and out-of-place across every KID width.
+        let mut storage = [0u8; OVERHEAD + 16];
+        storage[MAX_HEADER..MAX_HEADER + 16].copy_from_slice(&[0x33; 16]);
+        let wire = tx.seal_in_place(&mut storage, 16, b"m").unwrap();
+        assert_eq!(rx.open_in_place(wire, b"m").unwrap(), &[0x33; 16]);
+
+        let mut out_wire = [0u8; OVERHEAD + 16];
+        let mut out_plain = [0u8; 16];
+        let w = tx.seal_into(&[0x44; 16], b"m", &mut out_wire).unwrap();
+        assert_eq!(rx.open_into(w, b"m", &mut out_plain).unwrap(), &[0x44; 16]);
+
+        // Non-canonical KID encoding must return NonCanonical, not WrongKeyId.
+        let mut bad_noncanon = [0u8; 32];
+        bad_noncanon[0] = 0x80;
+        bad_noncanon[1] = 0x05;
+        assert_eq!(
+            rx.open_in_place(&mut bad_noncanon, &[]),
+            Err(Error::NonCanonical)
+        );
+        assert_eq!(
+            rx.open_into(&bad_noncanon, &[], &mut out_plain),
+            Err(Error::NonCanonical)
+        );
+
+        // Truncated header with different KID must return Truncated, not WrongKeyId.
+        let mut trunc = [0x90u8, 0x01];
+        assert_eq!(rx.open_in_place(&mut trunc, &[]), Err(Error::Truncated));
+
+        // Valid header with wrong KID and valid body length returns WrongKeyId.
+        let other_kid = kid.wrapping_add(1);
+        let mut other_tx = Sender::new(Suite::Aes128GcmSha256, other_kid, &key).unwrap();
+        let mut other_wire = [0u8; OVERHEAD + 4];
+        let ow = other_tx.seal_into(b"test", &[], &mut other_wire).unwrap();
+        assert_eq!(rx.open_in_place(ow, &[]), Err(Error::WrongKeyId));
+    }
+}

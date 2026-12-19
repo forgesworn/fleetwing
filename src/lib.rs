@@ -95,29 +95,46 @@ pub struct Sender {
     context: Context,
     next: Option<u64>,
     blocks_left: u64,
+    aad: [u8; 64],
 }
 
 /// Single-owner, decryption-only context with a 128-counter replay window.
 pub struct Receiver {
     context: Context,
     window: replay::Window,
+    aad: [u8; 64],
 }
 
-// Both providers accept contiguous AAD. Only the small metadata field is copied.
-// With no metadata we authenticate the original header directly.
-#[inline]
-fn aad<'a>(
-    header: &'a [u8],
+// Both providers accept contiguous AAD. Reuse a 64-byte inline buffer inside
+// the context to avoid stack zero-initialisation on the common empty- and
+// small-metadata paths.
+#[inline(always)]
+fn with_aad<R>(
+    scratch: &mut [u8; 64],
+    header: &[u8],
     metadata: &[u8],
-    scratch: &'a mut [u8; MAX_HEADER + MAX_METADATA],
-) -> aead::Aad<&'a [u8]> {
+    f: impl FnOnce(aead::Aad<&[u8]>) -> R,
+) -> R {
     if metadata.is_empty() {
-        return aead::Aad::from(header);
+        return f(aead::Aad::from(header));
     }
+    let n = header.len() + metadata.len();
+    if n <= scratch.len() {
+        scratch[..header.len()].copy_from_slice(header);
+        scratch[header.len()..n].copy_from_slice(metadata);
+        return f(aead::Aad::from(&scratch[..n]));
+    }
+    with_large_aad(header, metadata, f)
+}
+
+#[cold]
+#[inline(never)]
+fn with_large_aad<R>(header: &[u8], metadata: &[u8], f: impl FnOnce(aead::Aad<&[u8]>) -> R) -> R {
+    let mut scratch = [0u8; MAX_HEADER + MAX_METADATA];
     let n = header.len() + metadata.len();
     scratch[..header.len()].copy_from_slice(header);
     scratch[header.len()..n].copy_from_slice(metadata);
-    aead::Aad::from(&scratch[..n])
+    f(aead::Aad::from(&scratch[..n]))
 }
 
 impl Sender {
@@ -128,12 +145,20 @@ impl Sender {
             context: Context::new(suite, kid, base_key)?,
             next: Some(0),
             blocks_left: BLOCK_BUDGET,
+            aad: [0; 64],
         })
     }
 
     /// Remaining budget for planning proactive key rotation.
     pub fn blocks_left(&self) -> u64 {
         self.blocks_left
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[inline]
+    pub(crate) fn next_wire_len(&self, payload_len: usize) -> Result<usize, Error> {
+        let counter = self.next.ok_or(Error::RekeyRequired)?;
+        Ok(self.context.kid.header_len(counter) + payload_len + TAG_LEN)
     }
 
     /// Write plaintext starting at offset [MAX_HEADER], leaving [TAG_LEN] bytes
@@ -151,36 +176,157 @@ impl Sender {
         let storage = storage
             .get_mut(..len + OVERHEAD)
             .ok_or(Error::BufferTooSmall)?;
-        let counter = self.next.ok_or(Error::RekeyRequired)?;
-        let mut header = [0; MAX_HEADER];
-        let n = Header {
-            kid: self.context.kid,
-            counter,
+        let (counter, n) = self.reserve(len, metadata.len())?;
+
+        let wire = &mut storage[MAX_HEADER - n..];
+        let (prefix, body) = wire.split_at_mut(n);
+        self.context.kid.write_header(counter, prefix);
+        let (payload, suffix) = body.split_at_mut(len);
+        let context = &self.context;
+        let result = with_aad(&mut self.aad, prefix, metadata, |aad| {
+            context.seal_in_place_tag(counter, aad, payload, suffix)
+        });
+        if result.is_err() {
+            wire.zeroize();
+            return Err(Error::Provider);
         }
-        .encode(&mut header);
-        let blocks = len.div_ceil(16) + (n + metadata.len()).div_ceil(16) + 1;
+        Ok(wire)
+    }
+
+    /// Encrypt `plaintext` into a separate output buffer `out`, leaving
+    /// `plaintext` untouched and requiring no leading headroom. Reserve at
+    /// least `plaintext.len() + OVERHEAD` bytes in `out` (or the exact encoded
+    /// header length plus `plaintext.len() + TAG_LEN`).
+    pub fn seal_into<'a>(
+        &mut self,
+        plaintext: &[u8],
+        metadata: &[u8],
+        out: &'a mut [u8],
+    ) -> Result<&'a mut [u8], Error> {
+        let len = plaintext.len();
+        if len > MAX_PAYLOAD || metadata.len() > MAX_METADATA {
+            return Err(Error::SizeLimit);
+        }
+        let counter = self.next.ok_or(Error::RekeyRequired)?;
+        let n = self.context.kid.header_len(counter);
+        let total = n + len + TAG_LEN;
+        let wire = out.get_mut(..total).ok_or(Error::BufferTooSmall)?;
+        self.commit_reservation(counter, n, len, metadata.len())?;
+
+        let (prefix, body) = wire.split_at_mut(n);
+        self.context.kid.write_header(counter, prefix);
+        let (out_ct, out_tag) = body.split_at_mut(len);
+        let context = &self.context;
+        let result = with_aad(&mut self.aad, prefix, metadata, |aad| {
+            context.seal_out_of_place(counter, aad, plaintext, out_ct, out_tag)
+        });
+        if result.is_err() {
+            wire.zeroize();
+            return Err(Error::Provider);
+        }
+        Ok(wire)
+    }
+
+    #[cfg(feature = "signed")]
+    #[inline]
+    pub(crate) fn seal_in_place_anchored_aad<'a>(
+        &mut self,
+        storage: &'a mut [u8],
+        len: usize,
+        aad_buf: &mut [u8; MAX_HEADER + MAX_METADATA],
+        aad_end: usize,
+    ) -> Result<&'a mut [u8], Error> {
+        let binding_len = aad_end - MAX_HEADER;
+        if len > MAX_PAYLOAD || binding_len > MAX_METADATA {
+            return Err(Error::SizeLimit);
+        }
+        let storage = storage
+            .get_mut(..len + OVERHEAD)
+            .ok_or(Error::BufferTooSmall)?;
+        let (counter, n) = self.reserve(len, binding_len)?;
+
+        let wire = &mut storage[MAX_HEADER - n..];
+        let (prefix, body) = wire.split_at_mut(n);
+        self.context.kid.write_header(counter, prefix);
+        let aad_start = MAX_HEADER - n;
+        aad_buf[aad_start..MAX_HEADER].copy_from_slice(prefix);
+        let (payload, suffix) = body.split_at_mut(len);
+        let result = self.context.seal_in_place_tag(
+            counter,
+            aead::Aad::from(&aad_buf[aad_start..aad_end]),
+            payload,
+            suffix,
+        );
+        if result.is_err() {
+            wire.zeroize();
+            return Err(Error::Provider);
+        }
+        Ok(wire)
+    }
+
+    #[cfg(feature = "signed")]
+    #[inline]
+    pub(crate) fn seal_into_anchored_aad<'a>(
+        &mut self,
+        plaintext: &[u8],
+        out: &'a mut [u8],
+        aad_buf: &mut [u8; MAX_HEADER + MAX_METADATA],
+        aad_end: usize,
+    ) -> Result<&'a mut [u8], Error> {
+        let len = plaintext.len();
+        let binding_len = aad_end - MAX_HEADER;
+        if len > MAX_PAYLOAD || binding_len > MAX_METADATA {
+            return Err(Error::SizeLimit);
+        }
+        let counter = self.next.ok_or(Error::RekeyRequired)?;
+        let n = self.context.kid.header_len(counter);
+        let total = n + len + TAG_LEN;
+        let wire = out.get_mut(..total).ok_or(Error::BufferTooSmall)?;
+        self.commit_reservation(counter, n, len, binding_len)?;
+
+        let (prefix, body) = wire.split_at_mut(n);
+        self.context.kid.write_header(counter, prefix);
+        let aad_start = MAX_HEADER - n;
+        aad_buf[aad_start..MAX_HEADER].copy_from_slice(prefix);
+        let (out_ct, out_tag) = body.split_at_mut(len);
+        let result = self.context.seal_out_of_place(
+            counter,
+            aead::Aad::from(&aad_buf[aad_start..aad_end]),
+            plaintext,
+            out_ct,
+            out_tag,
+        );
+        if result.is_err() {
+            wire.zeroize();
+            return Err(Error::Provider);
+        }
+        Ok(wire)
+    }
+
+    #[inline]
+    fn reserve(&mut self, len: usize, metadata_len: usize) -> Result<(u64, usize), Error> {
+        let counter = self.next.ok_or(Error::RekeyRequired)?;
+        let n = self.context.kid.header_len(counter);
+        self.commit_reservation(counter, n, len, metadata_len)?;
+        Ok((counter, n))
+    }
+
+    #[inline]
+    fn commit_reservation(
+        &mut self,
+        counter: u64,
+        header_len: usize,
+        len: usize,
+        metadata_len: usize,
+    ) -> Result<(), Error> {
+        let blocks = len.div_ceil(16) + (header_len + metadata_len).div_ceil(16) + 1;
         // Reserve before invoking the provider. Even a failed invocation burns the nonce.
         self.blocks_left = self
             .blocks_left
             .checked_sub(blocks as u64)
             .ok_or(Error::RekeyRequired)?;
         self.next = counter.checked_add(1);
-
-        let wire = &mut storage[MAX_HEADER - n..];
-        let (prefix, body) = wire.split_at_mut(n);
-        prefix.copy_from_slice(&header[..n]);
-        let (payload, suffix) = body.split_at_mut(len);
-        let tag = self
-            .context
-            .key
-            .seal_in_place_separate_tag(
-                self.context.nonce(counter),
-                aad(prefix, metadata, &mut [0; MAX_HEADER + MAX_METADATA]),
-                payload,
-            )
-            .map_err(|_| Error::Provider)?;
-        suffix.copy_from_slice(tag.as_ref());
-        Ok(wire)
+        Ok(())
     }
 }
 
@@ -190,6 +336,7 @@ impl Receiver {
         Ok(Self {
             context: Context::new(suite, kid, base_key)?,
             window: replay::Window::default(),
+            aad: [0; 64],
         })
     }
 
@@ -204,6 +351,30 @@ impl Receiver {
         self.open_checked(wire, metadata, preview)
     }
 
+    /// Authenticate and decrypt `wire` into a separate output buffer `out`,
+    /// leaving `wire` untouched. On any error the entire `out` slice is
+    /// zeroised and replay state remains unchanged.
+    pub fn open_into<'a>(
+        &mut self,
+        wire: &[u8],
+        metadata: &[u8],
+        out: &'a mut [u8],
+    ) -> Result<&'a mut [u8], Error> {
+        let res = (|| -> Result<usize, Error> {
+            let preview = self.preview(wire, metadata.len())?;
+            self.open_into_checked(wire, metadata, out, preview)
+                .map(|plain| plain.len())
+        })();
+        match res {
+            Ok(len) => Ok(&mut out[..len]),
+            Err(e) => {
+                out.zeroize();
+                Err(e)
+            }
+        }
+    }
+
+    #[inline]
     fn open_checked<'a>(
         &mut self,
         wire: &'a mut [u8],
@@ -211,22 +382,134 @@ impl Receiver {
         (n, counter, next_window): (usize, u64, replay::Window),
     ) -> Result<&'a mut [u8], Error> {
         let (prefix, body) = wire.split_at_mut(n);
-        let nonce = self.context.nonce(counter);
-        let result = self.context.key.open_in_place(
-            nonce,
-            aad(prefix, metadata, &mut [0; MAX_HEADER + MAX_METADATA]),
-            body,
+        let len = body.len() - TAG_LEN;
+        let (payload, tag) = body.split_at_mut(len);
+        let context = &self.context;
+        let result = with_aad(&mut self.aad, prefix, metadata, |aad| {
+            context.open_in_place_split(counter, aad, payload, tag)
+        });
+        if result.is_err() {
+            body.zeroize();
+            return Err(Error::Authentication);
+        }
+        self.window = next_window;
+        Ok(&mut body[..len])
+    }
+
+    #[inline]
+    fn open_into_checked<'a>(
+        &mut self,
+        wire: &[u8],
+        metadata: &[u8],
+        out: &'a mut [u8],
+        (n, counter, next_window): (usize, u64, replay::Window),
+    ) -> Result<&'a mut [u8], Error> {
+        let (prefix, body) = wire.split_at(n);
+        let len = body.len() - TAG_LEN;
+        let dest = out.get_mut(..len).ok_or(Error::BufferTooSmall)?;
+        let (ciphertext, tag) = body.split_at(len);
+        let context = &self.context;
+        let result = with_aad(&mut self.aad, prefix, metadata, |aad| {
+            context.open_out_of_place(counter, aad, ciphertext, tag, dest)
+        });
+        if result.is_err() {
+            return Err(Error::Authentication);
+        }
+        self.window = next_window;
+        Ok(dest)
+    }
+
+    #[cfg(feature = "signed")]
+    #[inline]
+    pub(crate) fn open_checked_anchored_aad<'a>(
+        &mut self,
+        wire: &'a mut [u8],
+        (n, counter, next_window): (usize, u64, replay::Window),
+        aad_buf: &mut [u8; MAX_HEADER + MAX_METADATA],
+        aad_end: usize,
+    ) -> Result<&'a mut [u8], Error> {
+        let (prefix, body) = wire.split_at_mut(n);
+        let len = body.len() - TAG_LEN;
+        let (payload, tag) = body.split_at_mut(len);
+        let aad_start = MAX_HEADER - n;
+        aad_buf[aad_start..MAX_HEADER].copy_from_slice(prefix);
+        let result = self.context.open_in_place_split(
+            counter,
+            aead::Aad::from(&aad_buf[aad_start..aad_end]),
+            payload,
+            tag,
         );
         if result.is_err() {
             body.zeroize();
             return Err(Error::Authentication);
         }
         self.window = next_window;
-        let len = body.len() - TAG_LEN;
         Ok(&mut body[..len])
     }
 
+    #[cfg(feature = "signed")]
+    #[inline]
+    pub(crate) fn open_into_checked_anchored_aad<'a>(
+        &mut self,
+        wire: &[u8],
+        out: &'a mut [u8],
+        (n, counter, next_window): (usize, u64, replay::Window),
+        aad_buf: &mut [u8; MAX_HEADER + MAX_METADATA],
+        aad_end: usize,
+    ) -> Result<&'a mut [u8], Error> {
+        let (prefix, body) = wire.split_at(n);
+        let len = body.len() - TAG_LEN;
+        let dest = out.get_mut(..len).ok_or(Error::BufferTooSmall)?;
+        let (ciphertext, tag) = body.split_at(len);
+        let aad_start = MAX_HEADER - n;
+        aad_buf[aad_start..MAX_HEADER].copy_from_slice(prefix);
+        let result = self.context.open_out_of_place(
+            counter,
+            aead::Aad::from(&aad_buf[aad_start..aad_end]),
+            ciphertext,
+            tag,
+            dest,
+        );
+        if result.is_err() {
+            return Err(Error::Authentication);
+        }
+        self.window = next_window;
+        Ok(dest)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    #[inline]
+    pub(crate) fn preview_plain_len(
+        &self,
+        wire: &[u8],
+        metadata_len: usize,
+    ) -> Result<usize, Error> {
+        let (n, _, _) = self.preview(wire, metadata_len)?;
+        Ok(wire.len() - n - TAG_LEN)
+    }
+
+    #[inline]
     fn preview(
+        &self,
+        wire: &[u8],
+        metadata_len: usize,
+    ) -> Result<(usize, u64, replay::Window), Error> {
+        if let Some((counter, n)) = self.context.kid.parse_matching(wire)? {
+            let len = wire
+                .len()
+                .checked_sub(n + TAG_LEN)
+                .ok_or(Error::Truncated)?;
+            if len > MAX_PAYLOAD || metadata_len > MAX_METADATA {
+                return Err(Error::SizeLimit);
+            }
+            return Ok((n, counter, self.window.preview(counter)?));
+        }
+        self.preview_mismatch(wire, metadata_len)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn preview_mismatch(
         &self,
         wire: &[u8],
         metadata_len: usize,
@@ -239,7 +522,7 @@ impl Receiver {
         if len > MAX_PAYLOAD || metadata_len > MAX_METADATA {
             return Err(Error::SizeLimit);
         }
-        if header.kid != self.context.kid {
+        if header.kid != self.context.kid.kid {
             return Err(Error::WrongKeyId);
         }
         Ok((n, header.counter, self.window.preview(header.counter)?))

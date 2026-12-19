@@ -20,11 +20,12 @@ adds per-frame origin checks for groups where receivers must be unable to
 impersonate a publisher. It needs independent review. No service, telemetry,
 signalling, key exchange or network client is included.
 
-On an Apple M4 Max, in-place AES-128-GCM took **1.5 µs** each to encrypt
-and decrypt a 16 KiB frame at the median. With a per-frame signature the
-same operations took 15.8 and 27.5 µs. See the [full comparison](docs/performance.md)
-for large frames, extra copies, tail latency and 60 fps browser results.
-These are local project measurements awaiting independent replication.
+On an Apple M4 Max, in-place AES-128-GCM took **1.46 µs** each to encrypt
+and decrypt a 16 KiB frame at the median (1.50 and 1.46 µs out of place with
+`seal_into` and `open_into`). With a per-frame signature the same operations
+took 15.5 and 27.0 µs. See the [full comparison](docs/performance.md)
+for large frames, out-of-place buffers, tail latency and 60 fps browser
+results. These are local project measurements awaiting independent replication.
 
 ## Wire support
 
@@ -79,16 +80,19 @@ fn main() {
 
 Place the payload 17 bytes into the buffer and leave 16 bytes after it
 (80 in signed mode). The returned wire slice starts just before the
-payload. Both directions reuse that payload in place. A failed operation
-returns no media. Discard the whole buffer on error. Never send its
-unused prefix, tail or previous contents.
+payload. Both directions reuse that payload in place. Callers that cannot
+reserve leading headroom or must leave input slices unmodified can use
+`seal_into` and `open_into` instead, which perform single-pass out-of-place
+AES-GCM on native targets. A failed operation returns no media. Discard the
+whole buffer on error. Never send its unused prefix, tail or previous contents.
 
 ## Browser workers
 
 Use `scripts/web.sh` with the wasm32-unknown-unknown Rust target, a
-Wasm-capable Clang, wasm-bindgen CLI 0.2.129 and Node 24. Set
-`CC_wasm32_unknown_unknown` and `AR_wasm32_unknown_unknown` if required.
-Serve the generated JS and Wasm together from the application's own origin.
+Wasm-capable Clang, wasm-bindgen CLI 0.2.129 and Node 24 (plus optional
+Binaryen `wasm-opt` for smaller bundles). Set `CC_wasm32_unknown_unknown`
+and `AR_wasm32_unknown_unknown` if required. Serve the generated JS and
+Wasm together from the application's own origin.
 
 ```js
 import init, { FrameSender } from './forgesworn_sframe.js'
@@ -102,9 +106,11 @@ sender.free()
 The receiver uses `new FrameReceiver(4, 17n, baseKey)` and
 `receiver.open(wire, metadataBytes)`. Use Uint8Array and BigInt. The
 binding returns a new typed array, copies across the Wasm boundary and
-throws on error. It does not install a WebRTC transform. The optional
-signed constructors are exercised in [the worker checks](scripts/web.mjs).
-The Web Crypto benchmark helper is restricted to ordered test data.
+throws on error. Callers reusing typed arrays can call `seal_into` and
+`open_into` to avoid per-frame `Uint8Array` allocations. It does not install
+a WebRTC transform. The optional signed constructors are exercised in
+[the worker checks](scripts/web.mjs). The Web Crypto benchmark helper is
+restricted to ordered test data.
 
 ## Before using real media
 

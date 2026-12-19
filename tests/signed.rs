@@ -204,3 +204,69 @@ fn independent_aes256_vector_with_long_header_and_full_metadata() {
     }
     assert_eq!(rx.open_in_place(wire, &app).unwrap(), pt);
 }
+
+#[test]
+fn signed_out_of_place_matches_in_place_and_fails_closed() {
+    let mut tx_in = sender(4);
+    let mut tx_out = sender(4);
+    let mut rx = receiver(&tx_out);
+    let plain = b"signed out-of-place";
+    let meta = b"audio";
+
+    let before = tx_out.blocks_left();
+    let mut too_small = [0u8; 3 + 19 + 16 + 63];
+    assert_eq!(
+        tx_out.seal_into(plain, meta, &mut too_small),
+        Err(Error::BufferTooSmall)
+    );
+    assert_eq!(tx_out.blocks_left(), before);
+
+    let mut out = [0u8; OVERHEAD + 19];
+    let wire_out = tx_out.seal_into(plain, meta, &mut out).unwrap().to_vec();
+    let wire_in = packet(&mut tx_in, plain);
+    assert_eq!(wire_out, wire_in);
+
+    let mut short = [0xeeu8; 18];
+    assert_eq!(
+        rx.open_into(&wire_out, meta, &mut short),
+        Err(Error::BufferTooSmall)
+    );
+    assert!(short.iter().all(|&b| b == 0));
+
+    let mut wide = [0xeeu8; 48];
+    assert_eq!(
+        rx.open_into(&wire_out[..10], meta, &mut wide),
+        Err(Error::Truncated)
+    );
+    assert!(wide.iter().all(|&b| b == 0));
+
+    wide.fill(0xee);
+    assert_eq!(
+        rx.open_into(&wire_out, b"video", &mut wide),
+        Err(Error::Authentication)
+    );
+    assert!(wide.iter().all(|&b| b == 0));
+
+    assert_eq!(rx.open_into(&wire_out, meta, &mut wide).unwrap(), plain);
+    assert_eq!(rx.open_into(&wire_out, meta, &mut wide), Err(Error::Replay));
+    assert!(wide.iter().all(|&b| b == 0));
+
+    // Valid signature over invalid GCM tag must zeroise the entire dst and keep replay untouched.
+    let v: serde_json::Value =
+        serde_json::from_str(include_str!("../vectors/signed-v1.json")).unwrap();
+    let bytes = |k: &str| hex::decode(v[k].as_str().unwrap()).unwrap();
+    let tx_v = sender(4);
+    let mut rx_v = receiver(&tx_v);
+    let pt = bytes("plaintext");
+    let mut out_v = vec![0xeeu8; pt.len() + 16];
+    assert_eq!(
+        rx_v.open_into(&bytes("signed_bad_tag"), b"audio", &mut out_v),
+        Err(Error::Authentication)
+    );
+    assert!(out_v.iter().all(|&b| b == 0));
+    assert_eq!(
+        rx_v.open_into(&bytes("wire"), b"audio", &mut out_v)
+            .unwrap(),
+        pt
+    );
+}

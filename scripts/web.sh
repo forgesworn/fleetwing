@@ -7,4 +7,9 @@ if [[ -z "${CC_wasm32_unknown_unknown:-}" && -x /opt/homebrew/opt/llvm@21/bin/cl
 fi
 cargo build --target wasm32-unknown-unknown --release --locked --features signed
 wasm-bindgen --target web --out-dir target/web target/wasm32-unknown-unknown/release/forgesworn_sframe.wasm
+if command -v wasm-opt >/dev/null 2>&1; then
+    wasm-opt -O3 --enable-bulk-memory --enable-nontrapping-float-to-int \
+        --enable-sign-ext --enable-mutable-globals \
+        target/web/forgesworn_sframe_bg.wasm -o target/web/forgesworn_sframe_bg.wasm
+fi
 node scripts/web.mjs

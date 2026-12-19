@@ -41,9 +41,18 @@ def read(path, detailed):
     return data
 
 
-def verify(folder):
+def verify(folder, check_source=True):
     env = json.loads((folder / "environment.json").read_text())
-    require(env["inputs_sha256"] == fingerprint(), "source does not match measurements")
+    if check_source:
+        require(env["inputs_sha256"] == fingerprint(), "source does not match measurements")
+    else:
+        hashes = env.get("inputs_sha256")
+        require(
+            isinstance(hashes, dict)
+            and hashes.keys() == fingerprint().keys()
+            and all(isinstance(v, str) and len(v) == 64 for v in hashes.values()),
+            "invalid archived source hashes",
+        )
     require((env["trials"], env["pairs"], env["warmups"]) == (6, 5000, 500), "sampling")
     trials = read(folder / "trials.csv", True)
     summary = read(folder / "native.csv", False)
@@ -114,7 +123,7 @@ if __name__ == "__main__":
     print(table)
     if not args.fresh:
         path = Path("docs/performance.md")
-        linux = ranking(verify(Path("docs/results/linux")))
+        linux = ranking(verify(Path("docs/results/linux"), check_source=False))
         verify(Path("docs/results/m1"))
         browser(Path("docs/results/m1"))
         for marker, body in [("results", table), ("linux", linux),

@@ -7,6 +7,7 @@ from inputs import fingerprint
 import json
 import os
 from pathlib import Path
+import shutil
 from statistics import median
 import subprocess as sp
 import sys
@@ -61,7 +62,8 @@ def first(*cmd):
     return sp.check_output(cmd, text=True).splitlines()[0]
 
 darwin = platform.system() == "Darwin"
-cpu = (first("sysctl", "-n", "machdep.cpu.brand_string") if darwin else
+sysctl = shutil.which("sysctl") or "/usr/sbin/sysctl"
+cpu = (first(sysctl, "-n", "machdep.cpu.brand_string") if darwin else
        next((s.split(":", 1)[1].strip() for s in Path("/proc/cpuinfo").read_text().splitlines()
              if s.startswith("model name")), platform.machine()))
 info = {

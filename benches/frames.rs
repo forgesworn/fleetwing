@@ -56,28 +56,29 @@ macro_rules! native {
     }};
 }
 
-// The extra copy on each leg mirrors the reference API for a caller that
-// cannot reserve headroom and needs to keep the input buffers unmodified.
+// Out-of-place API mirroring the reference peers for a caller that cannot
+// reserve headroom and needs to keep input buffers unmodified.
 fn copying(suite: Suite, kid: u64, key: &[u8], len: usize) {
     let mut tx = Sender::new(suite, kid, key).unwrap();
     let mut rx = Receiver::new(suite, kid, key).unwrap();
     let mut encrypted = vec![0; len + OVERHEAD];
-    let mut decrypted = vec![0; len + OVERHEAD];
+    let mut decrypted = vec![0; len];
     let input = vec![0xab; len];
     let meta = [0x45; 16];
     measure("copy", suite, len, || {
         let a = Instant::now();
-        encrypted[MAX_HEADER..MAX_HEADER + len].copy_from_slice(black_box(&input));
-        let wire = tx.seal_in_place(&mut encrypted, len, &meta).unwrap();
+        let wire = tx
+            .seal_into(black_box(&input), &meta, &mut encrypted)
+            .unwrap();
         let b = Instant::now();
-        let buf = &mut decrypted[..wire.len()];
-        buf.copy_from_slice(black_box(wire));
-        let plain = rx.open_in_place(buf, &meta).unwrap();
+        let plain = rx
+            .open_into(black_box(wire), &meta, &mut decrypted)
+            .unwrap();
         let c = Instant::now();
         black_box(plain);
         (a, b, c)
     });
-    assert_eq!(&decrypted[5..5 + len], input);
+    assert_eq!(decrypted, input);
 }
 
 fn reference(suite: Suite, kid: u64, key: &[u8], len: usize) {

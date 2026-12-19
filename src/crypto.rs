@@ -1,4 +1,5 @@
 use crate::aead;
+use crate::header::EncodedKid;
 use crate::provider::hkdf;
 use crate::{Error, Suite};
 use zeroize::Zeroizing;
@@ -14,7 +15,7 @@ impl hkdf::KeyType for Length {
 }
 
 pub(crate) struct Context {
-    pub(crate) kid: u64,
+    pub(crate) kid: EncodedKid,
     pub(crate) key: aead::LessSafeKey,
     salt: Zeroizing<[u8; 12]>,
 }
@@ -57,7 +58,7 @@ impl Context {
         derive(suite, kid, base_key, key, &mut salt)?;
         let key = aead::UnboundKey::new(alg, key).map_err(|_| Error::Provider)?;
         Ok(Self {
-            kid,
+            kid: EncodedKid::new(kid),
             key: aead::LessSafeKey::new(key),
             salt,
         })
@@ -67,10 +68,124 @@ impl Context {
     #[inline]
     pub(crate) fn nonce(&self, counter: u64) -> aead::Nonce {
         let mut bytes = *self.salt;
-        for (byte, mask) in bytes[4..].iter_mut().zip(counter.to_be_bytes()) {
-            *byte ^= mask;
-        }
+        let lo = u64::from_be_bytes([
+            bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11],
+        ]) ^ counter;
+        bytes[4..12].copy_from_slice(&lo.to_be_bytes());
         aead::Nonce::assume_unique_for_key(bytes)
+    }
+
+    #[inline]
+    pub(crate) fn seal_in_place_tag(
+        &self,
+        counter: u64,
+        aad: aead::Aad<&[u8]>,
+        payload: &mut [u8],
+        suffix: &mut [u8],
+    ) -> Result<(), Error> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.key
+                .seal_in_place_scatter(self.nonce(counter), aad, payload, &[], suffix)
+                .map_err(|_| Error::Provider)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let tag = self
+                .key
+                .seal_in_place_separate_tag(self.nonce(counter), aad, payload)
+                .map_err(|_| Error::Provider)?;
+            suffix.copy_from_slice(tag.as_ref());
+            Ok(())
+        }
+    }
+
+    #[inline]
+    pub(crate) fn open_in_place_split(
+        &self,
+        counter: u64,
+        aad: aead::Aad<&[u8]>,
+        payload: &mut [u8],
+        tag: &[u8],
+    ) -> Result<(), Error> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.key
+                .open_in_place_separate_tag(self.nonce(counter), aad, tag, payload)
+                .map(|_| ())
+                .map_err(|_| Error::Authentication)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let tag_arr: [u8; crate::TAG_LEN] = tag.try_into().map_err(|_| Error::Truncated)?;
+            self.key
+                .open_in_place_separate_tag(
+                    self.nonce(counter),
+                    aad,
+                    aead::Tag::from(tag_arr),
+                    payload,
+                    0..,
+                )
+                .map(|_| ())
+                .map_err(|_| Error::Authentication)
+        }
+    }
+
+    #[inline]
+    pub(crate) fn seal_out_of_place(
+        &self,
+        counter: u64,
+        aad: aead::Aad<&[u8]>,
+        plaintext: &[u8],
+        out_ciphertext: &mut [u8],
+        out_tag: &mut [u8],
+    ) -> Result<(), Error> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.key
+                .seal_out_of_place_scatter(
+                    self.nonce(counter),
+                    aad,
+                    plaintext,
+                    out_ciphertext,
+                    &[],
+                    out_tag,
+                )
+                .map_err(|_| Error::Provider)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            out_ciphertext.copy_from_slice(plaintext);
+            self.seal_in_place_tag(counter, aad, out_ciphertext, out_tag)
+        }
+    }
+
+    #[inline]
+    pub(crate) fn open_out_of_place(
+        &self,
+        counter: u64,
+        aad: aead::Aad<&[u8]>,
+        in_ciphertext: &[u8],
+        in_tag: &[u8],
+        out_plaintext: &mut [u8],
+    ) -> Result<(), Error> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.key
+                .open_separate_gather(
+                    self.nonce(counter),
+                    aad,
+                    in_ciphertext,
+                    in_tag,
+                    out_plaintext,
+                )
+                .map_err(|_| Error::Authentication)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            out_plaintext.copy_from_slice(in_ciphertext);
+            self.open_in_place_split(counter, aad, out_plaintext, in_tag)
+        }
     }
 }
 
