@@ -47,7 +47,7 @@ to an exact revision and use its local path. Turn on the `signed` feature
 only for applications that negotiate [the signed draft](docs/signed-v1.md).
 
 ```sh
-git clone https://github.com/forgesworn/fleetwing.git
+git clone --branch v0.1.0 --depth 1 https://github.com/forgesworn/fleetwing.git
 cargo add --path ./fleetwing forgesworn-sframe
 ```
 
@@ -159,4 +159,17 @@ assembly or unsafe Rust is required. Web builds use ring, wasm-bindgen and js-sy
 
 Original source and draft specification are under [MIT](LICENSE).
 See [vector provenance](vectors/README.md) for the separate IETF notice.
-Dependencies retain their own licences. No release has been published.
+Dependencies retain their own licences.
+
+## Experimental release 0.1.0
+
+[Download the Rust source package, browser module and SHA-256 checksums](https://github.com/forgesworn/fleetwing/releases/tag/v0.1.0).
+The browser archive includes generated bindings, TypeScript declarations,
+Wasm, third-party notices and the optional signed draft. Keep the JS and
+Wasm together. Serve the Wasm file as `application/wasm`. Use the full
+checkout for benchmarks. No package registry is required.
+
+To rebuild the browser archive from this checkout, install the tools
+listed under Browser workers and run `python3 scripts/package-web.py`.
+This release is for integration testing. No independent audit or
+production call qualification has been completed.
