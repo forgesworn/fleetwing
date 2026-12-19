@@ -7,7 +7,7 @@ import sys
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
-base = "https://github.com/forgesworn/fleetwing/blob/main/"
+base = "https://raw.githubusercontent.com/forgesworn/fleetwing/main/"
 pages = {
     "README.md": "Rust quick start, Wasm workers, dependencies and limits",
     "SPEC.md": "RFC 9605 wire format, key and replay state, negotiation",
@@ -15,7 +15,7 @@ pages = {
     "SECURITY.md": "Trust assumptions and private vulnerability reporting",
     "docs/testing.md": "Conformance, interoperability and independent reproduction",
     "vectors/README.md": "RFC and independent signed test data",
-    "docs/performance.md": "M4 Max timing, peer comparisons and browser trial",
+    "docs/performance.md": "M4 Max timing, Linux comparison and browser trial",
     "AGENTS.md": "Contribution and automation guidance",
 }
 intro = """# Fleetwing by ForgeSworn

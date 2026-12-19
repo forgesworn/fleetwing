@@ -33,3 +33,23 @@ jobs:
             target/native.csv
             target/trials.csv
             target/environment.json
+  wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare the pinned WebAssembly toolchain
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cd "$RUNNER_TEMP"
+          name=wasm-bindgen-0.2.129-x86_64-unknown-linux-musl
+          curl -fsSL --retry 3 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.129/$name.tar.gz" -o tool.tar.gz
+          echo '82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e  tool.tar.gz' | sha256sum --check
+          tar -xzf tool.tar.gz "$name/wasm-bindgen"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - run: scripts/web.sh
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar

@@ -52,6 +52,11 @@ Measurement resolution is coarser.
 | signed | 9.0620 / 20.7915 | 9.5415 / 21.2500 | 16.0420 / 27.7290 | 65.8335 / 77.4790 |
 <!-- /results -->
 
+On the M4, rtci-sframe had lower p99 times on all four 16 KiB operations.
+For AES-256 opening, the difference was 2.979 versus 4.4795 µs. Cisco led
+at p95 on AES-256 sealing at 128 KiB. A meaningful comparison for a game
+should include the slower frames and the actual buffer layout.
+
 ## What was timed
 
 - **rfc** uses one reusable buffer with 17 bytes of headroom. **copy** adds
@@ -85,6 +90,29 @@ excluded. A faster provider or avoiding copies can change the ranking.
 [Secondary M1 run under load](results/m1/native.csv) ·
 [M1 trials](results/m1/trials.csv) · [M1 environment](results/m1/environment.json)
 
+## Linux reproduction
+
+[GitHub Actions run 50414511612](https://github.com/forgesworn/fleetwing/actions/runs/50414511612)
+ran the same harness from revision `7b53c0662f61` on a hosted AMD EPYC 9V74
+runner with Rust 1.100.1 and OpenSSL 3.0.13. It had different scheduling,
+compiler and CPU characteristics. This CI reproduction uses our harness
+and carries no third-party endorsement. Later runs can differ. The recorded
+files below remain pinned to this first run.
+
+<!-- linux -->
+| Fleetwing path | Percentile | Faster | Tied | Slower |
+|---|---|---:|---:|---:|
+| rfc | p50 | 16 | 0 | 0 |
+| rfc | p95 | 16 | 0 | 0 |
+| rfc | p99 | 16 | 0 | 0 |
+| copy | p50 | 12 | 0 | 4 |
+| copy | p95 | 12 | 0 | 4 |
+| copy | p99 | 12 | 0 | 4 |
+<!-- /linux -->
+
+[Linux quantiles](results/linux/native.csv) · [Linux trials](results/linux/trials.csv) ·
+[Linux environment](results/linux/environment.json)
+
 ## Synthetic 60 fps browser trial
 
 One sender encrypted 600 frames for ten dedicated workers on the same
@@ -107,6 +135,8 @@ Chromium 151.0.7922.34
 | Web Crypto signed | 0.380 | 0.490 | 2.465 | 3.070 | 4.970 | 0 |
 <!-- /browser -->
 
+The M4 used the same Wasm build checked under Node on both machines
+(SHA-256 `8e900cea9a61384bfb0e40dac042b82ef6a5408a6db230dbf91113c0dd6db6ba`).
 The [M4 report](results/browser.json) and [earlier M1 report](results/m1/browser.json)
 include one run per mode. Web Crypto is an ordered test fixture with fixed
 KID 291 and limited counters. It lacks the production replay window and

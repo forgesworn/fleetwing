@@ -55,7 +55,7 @@ def verify(folder):
     return data
 
 
-def render(data):
+def ranking(data):
     lines = ["| Fleetwing path | Percentile | Faster | Tied | Slower |",
              "|---|---|---:|---:|---:|"]
     for profile in ("rfc", "copy"):
@@ -64,6 +64,11 @@ def render(data):
                     for suite, n, i in itertools.product(SUITES, SIZES, (col, col+3))]
             lines.append(f"| {profile} | p{percentile} | {sum(d < 0 for d in diff)} | "
                          f"{diff.count(0)} | {sum(d > 0 for d in diff)} |")
+    return "\n".join(lines)
+
+
+def render(data):
+    lines = [ranking(data)]
     for suite in SUITES:
         lines.extend(["", f"### AES-{128 if suite == 4 else 256}-GCM", "",
                       "| Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |",
@@ -109,9 +114,11 @@ if __name__ == "__main__":
     print(table)
     if not args.fresh:
         path = Path("docs/performance.md")
+        linux = ranking(verify(Path("docs/results/linux")))
         verify(Path("docs/results/m1"))
         browser(Path("docs/results/m1"))
-        for marker, body in [("results", table), ("browser", browser(Path("docs/results")))]:
+        for marker, body in [("results", table), ("linux", linux),
+                             ("browser", browser(Path("docs/results")))]:
             start, end = f"<!-- {marker} -->", f"<!-- /{marker} -->"
             before, rest = path.read_text().split(start)
             current, after = rest.split(end)

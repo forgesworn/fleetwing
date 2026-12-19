@@ -20,6 +20,11 @@ C++17 and OpenSSL 3. The browser test requires Playwright 1.62.1 and
 its Chromium headless shell. See the [build instructions](../README.md)
 and [performance methodology](performance.md).
 
+The [public workflow](../.github/workflows/verify.yml) runs native and Wasm
+checks on Linux, plus a separate timing job. Download the timing artefact
+from the run for the commit you tested. It contains no media or key data.
+The Forge evidence command runs offline wherever a builder is available.
+
 ## Conformance matrix
 
 - [Headers](../tests/headers.rs) cover all 289 Appendix C.1 examples,

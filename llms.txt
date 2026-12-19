@@ -11,15 +11,15 @@ No independent security audit or global speed ranking is claimed.
 
 ## Documentation
 
-- [Fleetwing by ForgeSworn](https://github.com/forgesworn/fleetwing/blob/main/README.md) — Rust quick start, Wasm workers, dependencies and limits
-- [Fleetwing media protocol](https://github.com/forgesworn/fleetwing/blob/main/SPEC.md) — RFC 9605 wire format, key and replay state, negotiation
-- [Fleetwing Signed Frames, draft 1](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md) — Fleetwing Signed Frames draft 1 and threat model
-- [Security policy](https://github.com/forgesworn/fleetwing/blob/main/SECURITY.md) — Trust assumptions and private vulnerability reporting
-- [Verifying Fleetwing](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md) — Conformance, interoperability and independent reproduction
-- [Test material](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md) — RFC and independent signed test data
-- [Fleetwing performance](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md) — M4 Max timing, peer comparisons and browser trial
-- [Fleetwing by ForgeSworn](https://github.com/forgesworn/fleetwing/blob/main/AGENTS.md) — Contribution and automation guidance
+- [Fleetwing by ForgeSworn](https://raw.githubusercontent.com/forgesworn/fleetwing/main/README.md) — Rust quick start, Wasm workers, dependencies and limits
+- [Fleetwing media protocol](https://raw.githubusercontent.com/forgesworn/fleetwing/main/SPEC.md) — RFC 9605 wire format, key and replay state, negotiation
+- [Fleetwing Signed Frames, draft 1](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/signed-v1.md) — Fleetwing Signed Frames draft 1 and threat model
+- [Security policy](https://raw.githubusercontent.com/forgesworn/fleetwing/main/SECURITY.md) — Trust assumptions and private vulnerability reporting
+- [Verifying Fleetwing](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/testing.md) — Conformance, interoperability and independent reproduction
+- [Test material](https://raw.githubusercontent.com/forgesworn/fleetwing/main/vectors/README.md) — RFC and independent signed test data
+- [Fleetwing performance](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/performance.md) — M4 Max timing, Linux comparison and browser trial
+- [Fleetwing by ForgeSworn](https://raw.githubusercontent.com/forgesworn/fleetwing/main/AGENTS.md) — Contribution and automation guidance
 
 ## Complete documentation
 
-- [Single text file](https://github.com/forgesworn/fleetwing/blob/main/llms-full.txt)
+- [Single text file](https://raw.githubusercontent.com/forgesworn/fleetwing/main/llms-full.txt)

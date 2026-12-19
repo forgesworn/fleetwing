@@ -11,18 +11,18 @@ No independent security audit or global speed ranking is claimed.
 
 ## Documentation
 
-- [Fleetwing by ForgeSworn](https://github.com/forgesworn/fleetwing/blob/main/README.md) — Rust quick start, Wasm workers, dependencies and limits
-- [Fleetwing media protocol](https://github.com/forgesworn/fleetwing/blob/main/SPEC.md) — RFC 9605 wire format, key and replay state, negotiation
-- [Fleetwing Signed Frames, draft 1](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md) — Fleetwing Signed Frames draft 1 and threat model
-- [Security policy](https://github.com/forgesworn/fleetwing/blob/main/SECURITY.md) — Trust assumptions and private vulnerability reporting
-- [Verifying Fleetwing](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md) — Conformance, interoperability and independent reproduction
-- [Test material](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md) — RFC and independent signed test data
-- [Fleetwing performance](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md) — M4 Max timing, peer comparisons and browser trial
-- [Fleetwing by ForgeSworn](https://github.com/forgesworn/fleetwing/blob/main/AGENTS.md) — Contribution and automation guidance
+- [Fleetwing by ForgeSworn](https://raw.githubusercontent.com/forgesworn/fleetwing/main/README.md) — Rust quick start, Wasm workers, dependencies and limits
+- [Fleetwing media protocol](https://raw.githubusercontent.com/forgesworn/fleetwing/main/SPEC.md) — RFC 9605 wire format, key and replay state, negotiation
+- [Fleetwing Signed Frames, draft 1](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/signed-v1.md) — Fleetwing Signed Frames draft 1 and threat model
+- [Security policy](https://raw.githubusercontent.com/forgesworn/fleetwing/main/SECURITY.md) — Trust assumptions and private vulnerability reporting
+- [Verifying Fleetwing](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/testing.md) — Conformance, interoperability and independent reproduction
+- [Test material](https://raw.githubusercontent.com/forgesworn/fleetwing/main/vectors/README.md) — RFC and independent signed test data
+- [Fleetwing performance](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/performance.md) — M4 Max timing, Linux comparison and browser trial
+- [Fleetwing by ForgeSworn](https://raw.githubusercontent.com/forgesworn/fleetwing/main/AGENTS.md) — Contribution and automation guidance
 
 ## Complete documentation
 
-- [Single text file](https://github.com/forgesworn/fleetwing/blob/main/llms-full.txt)
+- [Single text file](https://raw.githubusercontent.com/forgesworn/fleetwing/main/llms-full.txt)
 
 ---
 
@@ -30,9 +30,9 @@ No independent security audit or global speed ranking is claimed.
 
 **TheCryptoDonkey · MIT · experimental**
 
-[Protocol](https://github.com/forgesworn/fleetwing/blob/main/SPEC.md) · [Signed Frames](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md) ·
-[Benchmarks](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md) · [Tests](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md) ·
-[Security](https://github.com/forgesworn/fleetwing/blob/main/SECURITY.md) · [AI index](https://github.com/forgesworn/fleetwing/blob/main/llms.txt)
+[Protocol](https://raw.githubusercontent.com/forgesworn/fleetwing/main/SPEC.md) · [Signed Frames](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/signed-v1.md) ·
+[Benchmarks](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/performance.md) · [Tests](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/testing.md) ·
+[Security](https://raw.githubusercontent.com/forgesworn/fleetwing/main/SECURITY.md) · [AI index](https://raw.githubusercontent.com/forgesworn/fleetwing/main/llms.txt)
 
 Forge is the source of truth. [GitHub](https://github.com/forgesworn/fleetwing)
 mirrors the main branch. Propose changes against a specific revision.
@@ -43,14 +43,14 @@ relay sees them. One encrypted frame can be forwarded to every authorised
 receiver of that stream. Each receiver checks it locally.
 
 This is a standalone Rust implementation of [RFC 9605](https://www.rfc-editor.org/rfc/rfc9605.html)
-with a WebAssembly binding. The optional [signed profile](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md)
+with a WebAssembly binding. The optional [signed profile](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/signed-v1.md)
 adds per-frame origin checks for groups where receivers must be unable to
 impersonate a publisher. It needs independent review. No service, telemetry,
 signalling, key exchange or network client is included.
 
 On an Apple M4 Max, in-place AES-128-GCM took **1.5 µs** each to encrypt
 and decrypt a 16 KiB frame at the median. With a per-frame signature the
-same operations took 15.8 and 27.5 µs. See the [full comparison](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md)
+same operations took 15.8 and 27.5 µs. See the [full comparison](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/performance.md)
 for large frames, extra copies, tail latency and 60 fps browser results.
 These are local project measurements awaiting independent replication.
 
@@ -72,7 +72,7 @@ build only produces standard SFrame bytes.
 Use Rust 1.89 or later, CMake and a C toolchain. The crate retains the
 name `forgesworn-sframe`. From a consumer project, pin a reviewed checkout
 to an exact revision and use its local path. Turn on the `signed` feature
-only for applications that negotiate [the signed draft](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md).
+only for applications that negotiate [the signed draft](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/signed-v1.md).
 
 ```sh
 git clone https://github.com/forgesworn/fleetwing.git
@@ -131,7 +131,7 @@ The receiver uses `new FrameReceiver(4, 17n, baseKey)` and
 `receiver.open(wire, metadataBytes)`. Use Uint8Array and BigInt. The
 binding returns a new typed array, copies across the Wasm boundary and
 throws on error. It does not install a WebRTC transform. The optional
-signed constructors are exercised in [the worker checks](https://github.com/forgesworn/fleetwing/blob/main/scripts/web.mjs).
+signed constructors are exercised in [the worker checks](https://raw.githubusercontent.com/forgesworn/fleetwing/main/scripts/web.mjs).
 The Web Crypto benchmark helper is restricted to ordered test data.
 
 ## Before using real media
@@ -174,19 +174,19 @@ python3 scripts/cisco.py
 ```
 
 Cargo tests run offline after dependencies are fetched. They exercise
-[known answers](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md), sframe-rs, rtci-sframe, replays,
+[known answers](https://raw.githubusercontent.com/forgesworn/fleetwing/main/vectors/README.md), sframe-rs, rtci-sframe, replays,
 mutation, truncated and reordered frames, wrong keys, limits, the optional
 profile and heap traffic. The two Python checks fetch pinned material.
 Cisco's check builds a temporary C++17 peer with CMake and OpenSSL 3.
-See [performance results and reproduction steps](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md).
+See [performance results and reproduction steps](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/performance.md).
 
 The native core uses aws-lc-rs and zeroize, with ed25519-dalek behind the
 `signed` feature. Rust compiles the protocol to native instructions.
 AWS-LC supplies optimised native kernels where supported. No local
 assembly or unsafe Rust is required. Web builds use ring, wasm-bindgen and js-sys. Reference implementations are test dependencies only.
 
-Original source and draft specification are under [MIT](https://github.com/forgesworn/fleetwing/blob/main/LICENSE).
-See [vector provenance](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md) for the separate IETF notice.
+Original source and draft specification are under [MIT](https://raw.githubusercontent.com/forgesworn/fleetwing/main/LICENSE).
+See [vector provenance](https://raw.githubusercontent.com/forgesworn/fleetwing/main/vectors/README.md) for the separate IETF notice.
 Dependencies retain their own licences. No release has been published.
 
 ---
@@ -197,7 +197,7 @@ Dependencies retain their own licences. No release has been published.
 
 Fleetwing implements two distinct modes. This document defines how to
 interoperate with this implementation. [RFC 9605](https://www.rfc-editor.org/rfc/rfc9605.html)
-defines the standard wire format. The [signed draft](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md)
+defines the standard wire format. The [signed draft](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/signed-v1.md)
 defines a separate, experimental envelope. Its extra bytes break
 interoperability with a standard receiver. Neither mode defines signalling.
 
@@ -261,7 +261,7 @@ ciphertext, tag = AES-GCM-Seal(key, nonce, plaintext, aad)
 ```
 
 Signed mode replaces M with its binding and appends a 64-byte signature
-as specified in [Fleetwing Signed Frames](https://github.com/forgesworn/fleetwing/blob/main/docs/signed-v1.md). A new version
+as specified in [Fleetwing Signed Frames](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/signed-v1.md). A new version
 requires new negotiation, independent key material and distinct domains.
 
 ## State and failures
@@ -292,8 +292,8 @@ Local limits are 16–64 bytes of base material, 16 MiB plaintext and 512
 bytes of external metadata including the signed binding where present.
 Signed application metadata is limited to 392 bytes. The block budget
 and replay policy are local limits. Applications may impose lower ones.
-See [test vectors](https://github.com/forgesworn/fleetwing/blob/main/vectors/README.md), [conformance checks](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md)
-and [security assumptions](https://github.com/forgesworn/fleetwing/blob/main/SECURITY.md).
+See [test vectors](https://raw.githubusercontent.com/forgesworn/fleetwing/main/vectors/README.md), [conformance checks](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/testing.md)
+and [security assumptions](https://raw.githubusercontent.com/forgesworn/fleetwing/main/SECURITY.md).
 
 ---
 
@@ -412,9 +412,9 @@ Fragment the finished envelope as necessary for transport. Allow room for
   rosters, denial of service, cross-protocol use, side channels, device
   compromise and revocation races independently before deployment.
 
-[AES-128 fixture](https://github.com/forgesworn/fleetwing/blob/main/vectors/signed-v1.json) · [AES-256 fixture](https://github.com/forgesworn/fleetwing/blob/main/vectors/signed-v1-256.json) ·
-[Independent Node implementation](https://github.com/forgesworn/fleetwing/blob/main/scripts/signed-vector.mjs) ·
-[Negative tests](https://github.com/forgesworn/fleetwing/blob/main/tests/signed.rs) · [Measurements](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md)
+[AES-128 fixture](https://raw.githubusercontent.com/forgesworn/fleetwing/main/vectors/signed-v1.json) · [AES-256 fixture](https://raw.githubusercontent.com/forgesworn/fleetwing/main/vectors/signed-v1-256.json) ·
+[Independent Node implementation](https://raw.githubusercontent.com/forgesworn/fleetwing/main/scripts/signed-vector.mjs) ·
+[Negative tests](https://raw.githubusercontent.com/forgesworn/fleetwing/main/tests/signed.rs) · [Measurements](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/performance.md)
 
 ---
 
@@ -446,7 +446,7 @@ and protection against denial of service. Limit exposure to compromised
 keys through short-lived grants and fresh keys on membership changes.
 No forward secrecy or post-compromise recovery is provided by this library
 alone. Never seed a grant from a room link or password. Keep diagnostic
-errors local. Follow [the protocol](https://github.com/forgesworn/fleetwing/blob/main/SPEC.md) before integrating.
+errors local. Follow [the protocol](https://raw.githubusercontent.com/forgesworn/fleetwing/main/SPEC.md) before integrating.
 
 Independent review should cover the signed transcript and key schedule,
 downgrade resistance, concurrent grants, lifecycle and side channels.
@@ -473,28 +473,33 @@ Use Python 3.11+, Rust with rustfmt and Clippy, a C toolchain, CMake and
 Node 24. Fetch locked dependencies first for offline Rust tests. The corpus
 check and Cisco comparison fetch hash-pinned archives. Cisco also needs
 C++17 and OpenSSL 3. The browser test requires Playwright 1.62.1 and
-its Chromium headless shell. See the [build instructions](https://github.com/forgesworn/fleetwing/blob/main/README.md)
-and [performance methodology](https://github.com/forgesworn/fleetwing/blob/main/docs/performance.md).
+its Chromium headless shell. See the [build instructions](https://raw.githubusercontent.com/forgesworn/fleetwing/main/README.md)
+and [performance methodology](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/performance.md).
+
+The [public workflow](https://raw.githubusercontent.com/forgesworn/fleetwing/main/.github/workflows/verify.yml) runs native and Wasm
+checks on Linux, plus a separate timing job. Download the timing artefact
+from the run for the commit you tested. It contains no media or key data.
+The Forge evidence command runs offline wherever a builder is available.
 
 ## Conformance matrix
 
-- [Headers](https://github.com/forgesworn/fleetwing/blob/main/tests/headers.rs) cover all 289 Appendix C.1 examples,
+- [Headers](https://raw.githubusercontent.com/forgesworn/fleetwing/main/tests/headers.rs) cover all 289 Appendix C.1 examples,
   minimal lengths, truncation, every configuration byte and 64-bit boundaries.
-- [Derivation](https://github.com/forgesworn/fleetwing/blob/main/src/crypto.rs) and [cipher cases](https://github.com/forgesworn/fleetwing/blob/main/src/tests.rs) cover
+- [Derivation](https://raw.githubusercontent.com/forgesworn/fleetwing/main/src/crypto.rs) and [cipher cases](https://raw.githubusercontent.com/forgesworn/fleetwing/main/src/tests.rs) cover
   the two Appendix C.3 GCM suites, exact key, salt, nonce and ciphertext.
-- [State](https://github.com/forgesworn/fleetwing/blob/main/tests/state.rs) covers error paths, metadata, replay and
-  reordering. [Allocation](https://github.com/forgesworn/fleetwing/blob/main/tests/allocation.rs) isolates the steady-state
+- [State](https://raw.githubusercontent.com/forgesworn/fleetwing/main/tests/state.rs) covers error paths, metadata, replay and
+  reordering. [Allocation](https://raw.githubusercontent.com/forgesworn/fleetwing/main/tests/allocation.rs) isolates the steady-state
   Rust allocator. Provider internals are outside this measurement.
-- [Reference peers](https://github.com/forgesworn/fleetwing/blob/main/tests/interop.rs) compare sframe-rs using RustCrypto
+- [Reference peers](https://raw.githubusercontent.com/forgesworn/fleetwing/main/tests/interop.rs) compare sframe-rs using RustCrypto
   on 3,612 frames and six extra large counters. With rtci-sframe using
   AWS-LC, 3,096 frames are compared and 3,084 opened in each direction.
   One skipped frame per stream simulates loss.
-- [Signed frames](https://github.com/forgesworn/fleetwing/blob/main/tests/signed.rs) check independent Node-generated
+- [Signed frames](https://raw.githubusercontent.com/forgesworn/fleetwing/main/tests/signed.rs) check independent Node-generated
   bytes, wrong grants, altered metadata, truncated frames, signature and
   GCM failure, valid retries and independent receivers. One fixture has
   a valid signature over an invalid GCM tag. Verification must fail
   without consuming replay state.
-- [Wasm checks](https://github.com/forgesworn/fleetwing/blob/main/scripts/web.mjs) include BigInt handling. Web Crypto
+- [Wasm checks](https://raw.githubusercontent.com/forgesworn/fleetwing/main/scripts/web.mjs) include BigInt handling. Web Crypto
   code is a restricted benchmark fixture. Avoid using it for live media.
 
 ## Independent reproduction
@@ -517,7 +522,7 @@ review, global speed leadership or production security.
 is the JSON edition referenced by [RFC 9605 Appendix C](https://www.rfc-editor.org/rfc/rfc9605.html#appendix-C).
 The offline subset includes all 289 header encodings in decimal KID,
 decimal CTR and hexadecimal wire order, plus both complete GCM cases.
-See [the IETF notice](https://github.com/forgesworn/fleetwing/blob/main/vectors/LICENSE-IETF). The parser reads the integers without
+See [the IETF notice](https://raw.githubusercontent.com/forgesworn/fleetwing/main/vectors/LICENSE-IETF). The parser reads the integers without
 floating point conversion. Run `python3 scripts/check-vectors.py` to check
 the upstream hash and both files.
 
@@ -587,6 +592,11 @@ Measurement resolution is coarser.
 | signed | 9.0620 / 20.7915 | 9.5415 / 21.2500 | 16.0420 / 27.7290 | 65.8335 / 77.4790 |
 <!-- /results -->
 
+On the M4, rtci-sframe had lower p99 times on all four 16 KiB operations.
+For AES-256 opening, the difference was 2.979 versus 4.4795 µs. Cisco led
+at p95 on AES-256 sealing at 128 KiB. A meaningful comparison for a game
+should include the slower frames and the actual buffer layout.
+
 ## What was timed
 
 - **rfc** uses one reusable buffer with 17 bytes of headroom. **copy** adds
@@ -615,10 +625,33 @@ includes clock overhead. Timing steps are about 42 ns. CPU load, power state
 and scheduling were uncontrolled. Key setup, codec, transport and JS are
 excluded. A faster provider or avoiding copies can change the ranking.
 
-[All M4 quantiles](https://github.com/forgesworn/fleetwing/blob/main/docs/results/native.csv) · [336 trial rows](https://github.com/forgesworn/fleetwing/blob/main/docs/results/trials.csv) ·
-[Build environment and source hashes](https://github.com/forgesworn/fleetwing/blob/main/docs/results/environment.json) ·
-[Secondary M1 run under load](https://github.com/forgesworn/fleetwing/blob/main/docs/results/m1/native.csv) ·
-[M1 trials](https://github.com/forgesworn/fleetwing/blob/main/docs/results/m1/trials.csv) · [M1 environment](https://github.com/forgesworn/fleetwing/blob/main/docs/results/m1/environment.json)
+[All M4 quantiles](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/native.csv) · [336 trial rows](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/trials.csv) ·
+[Build environment and source hashes](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/environment.json) ·
+[Secondary M1 run under load](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/m1/native.csv) ·
+[M1 trials](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/m1/trials.csv) · [M1 environment](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/m1/environment.json)
+
+## Linux reproduction
+
+[GitHub Actions run 50414511612](https://github.com/forgesworn/fleetwing/actions/runs/50414511612)
+ran the same harness from revision `7b53c0662f61` on a hosted AMD EPYC 9V74
+runner with Rust 1.100.1 and OpenSSL 3.0.13. It had different scheduling,
+compiler and CPU characteristics. This CI reproduction uses our harness
+and carries no third-party endorsement. Later runs can differ. The recorded
+files below remain pinned to this first run.
+
+<!-- linux -->
+| Fleetwing path | Percentile | Faster | Tied | Slower |
+|---|---|---:|---:|---:|
+| rfc | p50 | 16 | 0 | 0 |
+| rfc | p95 | 16 | 0 | 0 |
+| rfc | p99 | 16 | 0 | 0 |
+| copy | p50 | 12 | 0 | 4 |
+| copy | p95 | 12 | 0 | 4 |
+| copy | p99 | 12 | 0 | 4 |
+<!-- /linux -->
+
+[Linux quantiles](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/linux/native.csv) · [Linux trials](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/linux/trials.csv) ·
+[Linux environment](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/linux/environment.json)
 
 ## Synthetic 60 fps browser trial
 
@@ -642,7 +675,9 @@ Chromium 151.0.7922.34
 | Web Crypto signed | 0.380 | 0.490 | 2.465 | 3.070 | 4.970 | 0 |
 <!-- /browser -->
 
-The [M4 report](https://github.com/forgesworn/fleetwing/blob/main/docs/results/browser.json) and [earlier M1 report](https://github.com/forgesworn/fleetwing/blob/main/docs/results/m1/browser.json)
+The M4 used the same Wasm build checked under Node on both machines
+(SHA-256 `8e900cea9a61384bfb0e40dac042b82ef6a5408a6db230dbf91113c0dd6db6ba`).
+The [M4 report](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/browser.json) and [earlier M1 report](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/results/m1/browser.json)
 include one run per mode. Web Crypto is an ordered test fixture with fixed
 KID 291 and limited counters. It lacks the production replay window and
 general header parser. It is unsuitable for real calls. The Wasm binding
@@ -652,7 +687,7 @@ end-to-end input-to-display trial on the intended devices and network.
 
 ## Reproduce
 
-Use a quiet machine. See [prerequisites and conformance](https://github.com/forgesworn/fleetwing/blob/main/docs/testing.md).
+Use a quiet machine. See [prerequisites and conformance](https://raw.githubusercontent.com/forgesworn/fleetwing/main/docs/testing.md).
 The pinned Cisco archive is downloaded during the comparison. Benchmark
 output stays in `target/` until deliberately recorded.
 
