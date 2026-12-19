@@ -20,12 +20,15 @@ adds per-frame origin checks for groups where receivers must be unable to
 impersonate a publisher. It needs independent review. No service, telemetry,
 signalling, key exchange or network client is included.
 
-On an Apple M4 Max, in-place AES-128-GCM took **1.46 µs** each to encrypt
-and decrypt a 16 KiB frame at the median (1.50 and 1.46 µs out of place with
+On an Apple M4 Max, in-place AES-128-GCM took **1.46 and 1.42 µs** to encrypt
+and decrypt a 16 KiB frame at the median (matched out of place with
 `seal_into` and `open_into`). With a per-frame signature the same operations
-took 15.5 and 27.0 µs. See the [full comparison](docs/performance.md)
-for large frames, out-of-place buffers, tail latency and 60 fps browser
-results. These are local project measurements awaiting independent replication.
+took 13.8 and 24.2 µs. In Chromium at 60 fps across ten workers, the
+`subtle.js` Web Crypto + Wasm hybrid sealed a 16 KiB frame in **0.110 ms**
+(0.300 ms signed) at p95 with **0 / 600 late frames**. See the
+[full comparison](docs/performance.md) for large frames, out-of-place buffers,
+tail latency and browser results. These are local project measurements awaiting
+independent replication.
 
 ## Wire support
 
@@ -94,23 +97,47 @@ Binaryen `wasm-opt` for smaller bundles). Set `CC_wasm32_unknown_unknown`
 and `AR_wasm32_unknown_unknown` if required. Serve the generated JS and
 Wasm together from the application's own origin.
 
+For 60 fps media workers in secure contexts, use the `subtle.js` Web Crypto +
+Wasm hybrid: it keeps canonical RFC 9605 framing, 64-bit KID/counters, the
+2^32 block budget, the 128-counter replay window, signed-v1 binding and strict
+Ed25519 verification in Rust/Wasm while delegating non-extractable HKDF/AES-GCM
+and hardware SHA-256 to `crypto.subtle` without copying payloads into Wasm
+memory.
+
+```js
+import init, { SubtleSender, SubtleReceiver } from './subtle.js'
+await init()
+const sender = await SubtleSender.create(4, 17n, freshBaseKey)
+const encrypted = await sender.seal(encodedBytes, metadataBytes)
+// Retain this object for the entire sending context. Free it on retirement.
+sender.free()
+```
+
+Use `SubtleReceiver.create(4, 17n, baseKey)` and
+`await receiver.open(wire, metadataBytes)` on the receiving side, or
+`SubtleSender.signed` / `SubtleSender.signedWithKey` (accepting a
+non-extractable Web Crypto Ed25519 `CryptoKey`) and `SubtleReceiver.signed`
+when the `signed` feature is enabled. Operations on each context are
+serialised automatically.
+
+For synchronous call sites or runtimes without `crypto.subtle`, the pure Wasm
+binding exports `FrameSender` and `FrameReceiver` from
+`./forgesworn_sframe.js`:
+
 ```js
 import init, { FrameSender } from './forgesworn_sframe.js'
 await init()
 const sender = new FrameSender(4, 17n, freshBaseKey)
 const encrypted = sender.seal(encodedBytes, metadataBytes)
-// Retain this object for the entire sending context. Free it on retirement.
 sender.free()
 ```
 
-The receiver uses `new FrameReceiver(4, 17n, baseKey)` and
-`receiver.open(wire, metadataBytes)`. Use Uint8Array and BigInt. The
-binding returns a new typed array, copies across the Wasm boundary and
-throws on error. Callers reusing typed arrays can call `seal_into` and
-`open_into` to avoid per-frame `Uint8Array` allocations. It does not install
-a WebRTC transform. The optional signed constructors are exercised in
-[the worker checks](scripts/web.mjs). The Web Crypto benchmark helper is
-restricted to ordered test data.
+Both bindings require `Uint8Array` and `BigInt`, throw on error, and provide
+`seal_into` and `open_into` to write into caller-supplied `Uint8Array` buffers
+(zero-filling `out` on any `open_into` error). Neither installs a WebRTC
+transform. Both bindings and their signed modes are exercised in
+[the worker checks](scripts/web.mjs). The `scripts/webcrypto.mjs` benchmark
+helper remains restricted to ordered test data.
 
 ## Before using real media
 

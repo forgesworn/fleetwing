@@ -4,8 +4,18 @@ use crate::provider::hkdf;
 use crate::{Error, Suite};
 use zeroize::Zeroizing;
 
-const KEY_LABEL: &[u8] = b"SFrame 1.0 Secret key ";
-const SALT_LABEL: &[u8] = b"SFrame 1.0 Secret salt ";
+pub(crate) const KEY_LABEL: &[u8] = b"SFrame 1.0 Secret key ";
+pub(crate) const SALT_LABEL: &[u8] = b"SFrame 1.0 Secret salt ";
+
+#[inline]
+pub(crate) fn nonce_bytes(salt: &[u8; 12], counter: u64) -> [u8; 12] {
+    let mut bytes = *salt;
+    let lo = u64::from_be_bytes([
+        bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11],
+    ]) ^ counter;
+    bytes[4..12].copy_from_slice(&lo.to_be_bytes());
+    bytes
+}
 
 struct Length(usize);
 impl hkdf::KeyType for Length {
@@ -67,12 +77,7 @@ impl Context {
     /// Nonces derive from the exact counter in the authenticated header.
     #[inline]
     pub(crate) fn nonce(&self, counter: u64) -> aead::Nonce {
-        let mut bytes = *self.salt;
-        let lo = u64::from_be_bytes([
-            bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9], bytes[10], bytes[11],
-        ]) ^ counter;
-        bytes[4..12].copy_from_slice(&lo.to_be_bytes());
-        aead::Nonce::assume_unique_for_key(bytes)
+        aead::Nonce::assume_unique_for_key(nonce_bytes(&self.salt, counter))
     }
 
     #[inline]

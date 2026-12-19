@@ -43,8 +43,14 @@ The Forge evidence command runs offline wherever a builder is available.
   GCM failure, valid retries and independent receivers. One fixture has
   a valid signature over an invalid GCM tag. Verification must fail
   without consuming replay state.
-- [Wasm checks](../scripts/web.mjs) include BigInt handling. Web Crypto
-  code is a restricted benchmark fixture. Avoid using it for live media.
+- [Wasm checks](../scripts/web.mjs) exercise both the pure Wasm binding
+  (`forgesworn_sframe.js`) and the Web Crypto + Wasm hybrid (`subtle.js`),
+  covering RFC GCM vectors, signed-v1 AES-128 and AES-256 vectors, BigInt
+  64-bit boundaries, weak and malleable Ed25519 inputs, 128-counter replay
+  and concurrent async serialisation, `seal_into`/`open_into` zeroisation,
+  resizable-buffer error handling and cross-interop between both bindings.
+  The separate `scripts/webcrypto.mjs` helper is a restricted benchmark
+  fixture; avoid using it for live media.
 
 ## Independent reproduction
 

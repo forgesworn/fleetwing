@@ -29,6 +29,9 @@ files = {path: Path(path).read_bytes() for path in
 for suffix in (".js", ".d.ts", "_bg.wasm", "_bg.wasm.d.ts"):
     path = Path("target/web/forgesworn_sframe" + suffix)
     files[path.name] = path.read_bytes()
+for name_extra in ("subtle.js", "subtle.d.ts"):
+    path = Path("target/web") / name_extra
+    files[path.name] = path.read_bytes()
 notices = []
 for pkg in metadata["packages"]:
     item = (pkg["name"], pkg["version"])

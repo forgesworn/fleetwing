@@ -4,11 +4,10 @@
 
 Both the in-place path (`rfc`) and the single-pass out-of-place path (`copy`,
 using `seal_into` and `open_into`) had the lowest median, p95 and p99 in all
-16 comparisons on this M4 Max run. On the secondary Apple M1 run, both paths
-led all 16 comparisons at p50 and p95, while `rfc` trailed `rtci-sframe` at
-p99 on two 128 KiB AES-256 cases. Tiny differences can fall within a clock
-tick. These are project measurements on specific hardware. Independent
-replication is outstanding.
+16 comparisons on this M4 Max run. On the secondary Apple M1 run under heavy
+background load, both paths led all 16 comparisons at p50 and p95, and 14 of
+16 at p99. Tiny differences can fall within a clock tick. These are project
+measurements on specific hardware. Independent replication is outstanding.
 
 ## Native results
 
@@ -32,32 +31,33 @@ Measurement resolution is coarser.
 
 | Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |
 |---|---:|---:|---:|---:|
-| rfc | 0.0830 / 0.0835 | 0.1670 / 0.1670 | 1.4585 / 1.4580 | 11.3120 / 11.0625 |
-| copy | 0.0830 / 0.0830 | 0.1670 / 0.1670 | 1.5000 / 1.4580 | 11.3125 / 11.0420 |
-| cisco | 0.5000 / 0.5000 | 0.5420 / 0.5625 | 1.8750 / 1.8750 | 12.1665 / 12.0000 |
-| rtci | 0.1660 / 0.1670 | 0.2500 / 0.2500 | 1.7080 / 1.7080 | 13.6245 / 12.7495 |
-| sframe-rs-ring | 0.2080 / 0.2500 | 0.3340 / 0.3750 | 2.2500 / 2.5000 | 17.7915 / 18.8540 |
-| sframe-rs-rustcrypto | 0.1670 / 0.2295 | 0.3750 / 0.4160 | 2.6250 / 2.7915 | 20.7500 / 21.3125 |
-| signed | 8.8750 / 20.4375 | 9.2915 / 20.8335 | 15.5000 / 26.9790 | 60.2295 / 71.4790 |
+| rfc | 0.0830 / 0.0830 | 0.1670 / 0.1670 | 1.4580 / 1.4170 | 11.1660 / 11.0000 |
+| copy | 0.0830 / 0.0830 | 0.1670 / 0.1670 | 1.4580 / 1.4170 | 11.1250 / 11.0000 |
+| cisco | 0.4580 / 0.4580 | 0.5410 / 0.5205 | 1.7090 / 1.7090 | 12.0000 / 11.8125 |
+| rtci | 0.1250 / 0.1660 | 0.2500 / 0.2500 | 1.6670 / 1.6665 | 13.2920 / 12.6455 |
+| sframe-rs-ring | 0.2080 / 0.2500 | 0.3330 / 0.3750 | 2.0420 / 2.2500 | 17.1665 / 18.5210 |
+| sframe-rs-rustcrypto | 0.1670 / 0.2080 | 0.3340 / 0.3750 | 2.3750 / 2.5415 | 20.4370 / 20.9375 |
+| signed | 8.7500 / 20.1250 | 8.6465 / 19.5835 | 13.8340 / 24.1660 | 55.6660 / 65.7920 |
 
 ### AES-256-GCM
 
 | Median µs, seal / open | 80 B | 1,200 B | 16 KiB | 128 KiB |
 |---|---:|---:|---:|---:|
-| rfc | 0.0830 / 0.0840 | 0.2080 / 0.2080 | 1.7500 / 1.7085 | 13.4585 / 13.0625 |
-| copy | 0.0830 / 0.0830 | 0.2080 / 0.2080 | 1.7500 / 1.7080 | 13.4170 / 13.0625 |
-| cisco | 0.4580 / 0.4580 | 0.5830 / 0.5830 | 2.1455 / 2.1250 | 14.2085 / 14.0210 |
-| rtci | 0.1660 / 0.1670 | 0.2705 / 0.2915 | 2.0000 / 1.9585 | 15.7295 / 14.8335 |
-| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.3750 | 2.3545 / 2.5205 | 18.6040 / 19.3335 |
-| sframe-rs-rustcrypto | 0.2500 / 0.2920 | 0.4580 / 0.5000 | 3.0830 / 3.2500 | 23.8330 / 24.4170 |
-| signed | 8.8545 / 20.4375 | 9.3335 / 20.8545 | 15.7500 / 27.2500 | 63.3955 / 75.1460 |
+| rfc | 0.0830 / 0.0830 | 0.1670 / 0.1875 | 1.7080 / 1.7080 | 13.2500 / 13.0000 |
+| copy | 0.0830 / 0.0830 | 0.1670 / 0.1670 | 1.7080 / 1.6875 | 13.2920 / 13.0000 |
+| cisco | 0.4170 / 0.4375 | 0.5415 / 0.5420 | 2.1250 / 2.1250 | 14.0625 / 13.9375 |
+| rtci | 0.1250 / 0.1660 | 0.2500 / 0.2500 | 1.9165 / 1.9160 | 15.3750 / 14.7910 |
+| sframe-rs-ring | 0.2080 / 0.2500 | 0.3750 / 0.3750 | 2.2915 / 2.5000 | 17.8540 / 18.8330 |
+| sframe-rs-rustcrypto | 0.2500 / 0.2910 | 0.4170 / 0.4590 | 2.7710 / 2.9380 | 21.4375 / 21.9375 |
+| signed | 8.6250 / 19.6875 | 9.1870 / 20.3750 | 14.1250 / 24.3750 | 57.5420 / 67.6660 |
 <!-- /results -->
 
-On this M4 Max run (recorded at ~5.0–6.5 system load average), both `rfc` and
+On this M4 Max run (recorded at ~1.9–3.2 system load average), both `rfc` and
 `copy` led all 16 comparisons at p95 and p99. Tail percentiles remain sensitive
-to macOS scheduling and background load: on the secondary M1 run, `rtci-sframe`
-still led `rfc` at p99 on 128 KiB AES-256. A meaningful comparison for a game
-should include the slower frames and the actual buffer layout.
+to macOS scheduling and background load: on the secondary M1 run (recorded at
+~12–23 load average), both `rfc` and `copy` trailed peers at p99 on two of the
+16 cases. A meaningful comparison for a game should include the slower frames
+and the actual buffer layout.
 
 ## What was timed
 
@@ -122,7 +122,7 @@ artefact is captured.
 ## Synthetic 60 fps browser trial
 
 One sender encrypted 600 frames for ten dedicated workers on the same
-M4 Max, in each of four modes. Every 120th frame was 128 KiB, the rest
+M4 Max, in each of six modes. Every 120th frame was 128 KiB, the rest
 16 KiB. This is approximately 8.32 Mbit/s of encoded payload. Each worker
 checked every decrypted byte before acknowledgement. The table shows
 milliseconds. All ten runs from the start of sealing to the last local
@@ -135,24 +135,34 @@ Chromium 160.0.8195.19
 
 | Mode | Seal p95 | One open p95 | All ten p95 | All ten p99 | Maximum | Late / 600 |
 |---|---:|---:|---:|---:|---:|---:|
-| Wasm standard | 1.020 | 1.035 | 4.175 | 4.920 | 12.640 | 0 |
-| Wasm signed | 1.450 | 1.680 | 5.510 | 6.320 | 13.450 | 2 |
-| Web Crypto standard | 0.120 | 0.160 | 1.260 | 2.645 | 3.310 | 0 |
-| Web Crypto signed | 0.335 | 0.465 | 2.250 | 4.140 | 7.195 | 0 |
+| Wasm standard | 0.750 | 0.940 | 3.405 | 4.320 | 12.310 | 1 |
+| Wasm signed | 0.635 | 1.340 | 4.135 | 4.595 | 12.685 | 2 |
+| Wasm + Web Crypto standard | 0.110 | 0.140 | 1.160 | 2.220 | 4.090 | 0 |
+| Wasm + Web Crypto signed | 0.300 | 0.605 | 2.595 | 4.145 | 5.595 | 0 |
+| Web Crypto fixture standard | 0.105 | 0.160 | 1.110 | 3.310 | 5.085 | 0 |
+| Web Crypto fixture signed | 0.350 | 0.605 | 2.470 | 4.270 | 6.575 | 0 |
 <!-- /browser -->
 
 The M4 used the same Wasm build checked under Node on both machines
-(176 KiB with `wasm-opt -O3`, SHA-256
-`d741a0558e131dee7aa2c52dc9af247de547c50dff816280ebf42e96281f2a27`), recorded
-under ~2.1 system load average.
+(199 KiB with `wasm-opt -O3`, SHA-256
+`45a0b22db2811da2e9537cd09530567482ceec04d4ad8375c1aff92afdffd753`), recorded
+under ~1.9–3.2 system load average.
 The [M4 report](results/browser.json) and [earlier M1 report](results/m1/browser.json)
-include one run per mode. Web Crypto is an ordered test fixture with fixed
-KID 291 and limited counters. It lacks the production replay window and
-general header parser. It is unsuitable for real calls. The Wasm binding
-copies across the JS boundary (callers may also use `seal_into` and `open_into`
-to write into reused `Uint8Array` buffers). These synthetic runs exclude
-capture, encode, packet loss, WAN, relay, decode and display. A game needs an
-end-to-end input-to-display trial on the intended devices and network.
+include one run per mode. **Wasm + Web Crypto** (`subtle.js`) is the production
+hybrid binding: it keeps RFC 9605 canonical header parsing, 64-bit KIDs and
+counters, the 2^32 block budget, the 128-counter replay window, signed-v1
+binding and strict Wasm `ed25519-dalek` verification in Rust/Wasm while
+delegating non-extractable HKDF/AES-GCM and hardware SHA-256 to `crypto.subtle`
+without copying frame payloads into Wasm linear memory. It requires a secure
+browser context (`crypto.subtle`) and uses an async Promise API (serialised per
+context), whereas pure **Wasm** (`forgesworn_sframe.js`) is synchronous and
+self-contained. **Web Crypto fixture** (`scripts/webcrypto.mjs`) is an ordered
+benchmark oracle with fixed KID 291 and limited counters; it lacks the
+production replay window and general header parser and is unsuitable for real
+calls. Both browser bindings also offer `seal_into` and `open_into` to write
+into reused `Uint8Array` buffers. These synthetic runs exclude capture, encode,
+packet loss, WAN, relay, decode and display. A game needs an end-to-end
+input-to-display trial on the intended devices and network.
 
 ## Reproduce
 

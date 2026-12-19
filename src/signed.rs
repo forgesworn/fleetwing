@@ -16,7 +16,7 @@ pub const OVERHEAD: usize = crate::OVERHEAD + SIGNATURE_LEN;
 
 const DOMAIN: &[u8] = b"ForgeSworn SFrame signed v1\0";
 const SIGN_DOMAIN: &[u8] = b"ForgeSworn signature v1\0";
-const PREFIX: usize = DOMAIN.len() + 2 + 32 + 8 + 16 + 32;
+pub(crate) const PREFIX: usize = DOMAIN.len() + 2 + 32 + 8 + 16 + 32;
 /// Metadata bytes available after binding the signed session.
 pub const MAX_APP_METADATA: usize = MAX_METADATA - PREFIX - 2;
 
@@ -33,7 +33,7 @@ pub struct Scope {
 }
 
 impl Scope {
-    fn prefix(&self, suite: Suite, public: &[u8; 32]) -> [u8; PREFIX] {
+    pub(crate) fn prefix(&self, suite: Suite, public: &[u8; 32]) -> [u8; PREFIX] {
         let mut prefix = [0; PREFIX];
         let mut offset = 0;
         for field in [
@@ -77,6 +77,15 @@ fn prehash_prefix(prefix: &[u8; PREFIX]) -> digest::Context {
     let mut hash = digest::Context::new(&digest::SHA256);
     hash.update(prefix);
     hash
+}
+
+#[cfg(target_arch = "wasm32")]
+#[inline]
+pub(crate) fn sign_domain_message(digest: &[u8; 32]) -> [u8; SIGN_DOMAIN.len() + 32] {
+    let mut out = [0; SIGN_DOMAIN.len() + 32];
+    out[..SIGN_DOMAIN.len()].copy_from_slice(SIGN_DOMAIN);
+    out[SIGN_DOMAIN.len()..].copy_from_slice(digest);
+    out
 }
 
 // Hash the complete ciphertext, including the header and tag. A member knows

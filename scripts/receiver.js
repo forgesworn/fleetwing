@@ -1,11 +1,17 @@
-import init, { FrameReceiver } from '/binding.js'
+import init, { FrameReceiver } from '/forgesworn_sframe.js'
+import { SubtleReceiver } from '/subtle.js'
 import { makeFixture } from '/webcrypto.mjs'
 
-let receiver, metadata, openWeb
+let receiver, subtleReceiver, metadata, openWeb
 async function handle(data) {
   if (data.args) {
     if (data.backend === 'webcrypto') {
       openWeb = await makeFixture(data.args,data.meta,'decrypt')
+    } else if (data.backend === 'hybrid') {
+      await init()
+      subtleReceiver = data.signed
+        ? await SubtleReceiver.signed(...data.args)
+        : await SubtleReceiver.create(...data.args)
     } else {
       await init()
       receiver = data.signed ? FrameReceiver.signed(...data.args) : new FrameReceiver(...data.args)
@@ -16,7 +22,9 @@ async function handle(data) {
   }
   const {id, wire} = data
   const start = performance.now()
-  const plain = receiver ? receiver.open(wire, metadata) : await openWeb(wire)
+  const plain = receiver ? receiver.open(wire, metadata)
+    : subtleReceiver ? await subtleReceiver.open(wire, metadata)
+    : await openWeb(wire)
   const elapsed = performance.now()-start
   if (plain.length !== (id%120 === 0 ? 131072 : 16384)) throw Error('Length mismatch')
   for (let i=0; i<plain.length; ++i) if (plain[i] !== id%251) throw Error('Payload mismatch')

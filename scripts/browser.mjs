@@ -11,7 +11,8 @@ try {
   }
   const files = new Map([
     ['/webcrypto.mjs', ['text/javascript', readFileSync('scripts/webcrypto.mjs')]],
-    ['/binding.js', ['text/javascript', readFileSync('target/web/forgesworn_sframe.js')]],
+    ['/forgesworn_sframe.js', ['text/javascript', readFileSync('target/web/forgesworn_sframe.js')]],
+    ['/subtle.js', ['text/javascript', readFileSync('target/web/subtle.js')]],
     ['/forgesworn_sframe_bg.wasm', ['application/wasm', readFileSync('target/web/forgesworn_sframe_bg.wasm')]],
     ['/receiver.js', ['text/javascript', readFileSync('scripts/receiver.js')]],
     ['/', ['text/html', '<!doctype html><title>SFrame smoke test</title>']]
@@ -25,7 +26,8 @@ try {
   const page = await context.newPage()
   await page.goto('https://sframe.invalid/')
   const report = await page.evaluate(async () => {
-    const { default: init, FrameSender } = await import('/binding.js')
+    const { default: init, FrameSender } = await import('/forgesworn_sframe.js')
+    const { SubtleSender } = await import('/subtle.js')
     await init()
     const results = []
     const quantum = 1000 / 60
@@ -36,16 +38,28 @@ try {
       return [50,95,99,100].map(p => +sorted[Math.ceil(sorted.length*p/100)-1].toFixed(3))
     }
     const {makeFixture} = await import('/webcrypto.mjs')
-    for (const backend of ['wasm','webcrypto']) for (const signed of [false,true]) {
+    for (const backend of ['wasm','hybrid','webcrypto']) for (const signed of [false,true]) {
       const key = crypto.getRandomValues(new Uint8Array(32))
       const args = [4, 291n, key]
       const scope = [crypto.getRandomValues(new Uint8Array(32)), 1n, crypto.getRandomValues(new Uint8Array(16))]
-      const tx = backend === 'webcrypto' ? null : signed ? FrameSender.signed(...args, ...scope, crypto.getRandomValues(new Uint8Array(32))) : new FrameSender(...args)
       const meta = new Uint8Array(16).fill(0x45)
-      const pair = !tx && signed ? await crypto.subtle.generateKey('Ed25519',false,['sign','verify']) : null
-      const publicKey = pair ? new Uint8Array(await crypto.subtle.exportKey('raw',pair.publicKey)) : tx?.public_key && signed ? tx.public_key() : null
+      let tx = null, pair = null, publicKey = null, sealWeb = null
+      if (backend === 'wasm') {
+        tx = signed
+          ? FrameSender.signed(...args, ...scope, crypto.getRandomValues(new Uint8Array(32)))
+          : new FrameSender(...args)
+        if (signed) publicKey = tx.public_key()
+      } else if (backend === 'hybrid') {
+        tx = signed
+          ? await SubtleSender.signed(...args, ...scope, crypto.getRandomValues(new Uint8Array(32)))
+          : await SubtleSender.create(...args)
+        if (signed) publicKey = tx.public_key()
+      } else {
+        pair = signed ? await crypto.subtle.generateKey('Ed25519',false,['sign','verify']) : null
+        publicKey = pair ? new Uint8Array(await crypto.subtle.exportKey('raw',pair.publicKey)) : null
+      }
       const rxArgs = signed ? [...args, ...scope, publicKey] : args
-      const sealWeb = tx ? null : await makeFixture(rxArgs,meta,'encrypt',pair?.privateKey)
+      if (backend === 'webcrypto') sealWeb = await makeFixture(rxArgs,meta,'encrypt',pair?.privateKey)
       const workers = Array.from({ length: viewers }, () => new Worker('/receiver.js', { type:'module' }))
       const finish = Array.from({length:count}, () => Promise.withResolvers())
       const pending = new Array(count).fill(viewers)
@@ -82,7 +96,9 @@ try {
         if (delay>0) await new Promise(resolve => setTimeout(resolve,delay))
         const bytes = new Uint8Array(id%120 === 0 ? 131072 : 16384).fill(id%251)
         start[id] = performance.now()
-        const wire = tx ? tx.seal(bytes, meta) : await sealWeb(bytes)
+        const wire = backend === 'wasm' ? tx.seal(bytes, meta)
+          : backend === 'hybrid' ? await tx.seal(bytes, meta)
+          : await sealWeb(bytes)
         seal.push(performance.now() - start[id])
         for (const w of workers) w.postMessage({id,wire})
         sent.push(performance.now() - start[id])

@@ -1,10 +1,10 @@
 {
-  "utc": "2026-12-19T18:52:27.701002+00:00",
+  "utc": "2026-12-19T19:38:40.120831+00:00",
   "os": "macOS-14.6.1-arm64-arm-64bit-Mach-O",
   "cpu": "Apple M1",
   "rust": "rustc 1.94.1 (e408947bf 2026-03-25)",
   "cxx": "Apple clang version 16.0.0 (clang-1600.0.26.6)",
-  "openssl": "OpenSSL 3.6.4 25 Aug 2026 (Library: OpenSSL 3.6.4 25 Aug 2026)",
+  "openssl": "LibreSSL 3.3.6",
   "inputs_sha256": {
     "Cargo.lock": "7c5e8ac60cff36083a1404fe43ab696ab2f6650d55816b50c72c132ff2f2421f",
     "Cargo.toml": "29bf4ec1631093b0ec7442468f641221f981a6d5185afdd58569ee2dda35c516",
@@ -17,13 +17,13 @@
     "scripts/cisco.py": "cce9f83078bd6d2ac8325de91518d26032f9756b3b336d37eb44a7baed2e20ae",
     "scripts/compare.py": "957ab514acdd9fb114b7ff9e80573d21b6ea3a8b67de042ad054ea726940f2ac",
     "scripts/inputs.py": "c490c8b84a14169dd3d664326d409157da6763c2dba082762d61b87aed5fa444",
-    "src/crypto.rs": "418e03af7ab3beb9b7f09a76ede1380b40254c103614533397ab156aaa560de5",
+    "src/crypto.rs": "86727975275cecced219e89aeae115f3236816a885aa13e3ebffedcfe943bfde",
     "src/header.rs": "a8beeb35642ec1ff80d030e2778f5fb8495c0568dfeac3514f540d3e0f744562",
     "src/lib.rs": "097f25d1500d70ec3ebb9645bcfb1608e9ede580625a79e227424b41788a6193",
     "src/replay.rs": "6500733268e486aa02dce59c54e30b55f3ddcb128788e3849535d3335933398d",
-    "src/signed.rs": "14ea3ce73070a3cb23705d2340f40d8d2a4bc1180c4121e16cf397ef22ef5c3b",
+    "src/signed.rs": "05c1dd6b11637bc8e97062cc4b70df24cc11b337fad9dcc51c3c00ea0ec91559",
     "src/tests.rs": "ead294eb8e98f5ee1cbe9d401a1d1b5290605dfc4c3aa9535e07bddbfb4c86fb",
-    "src/wasm.rs": "4b9bfc5766eb382a9d1c80cdfa9a05536d2959f78a033d3bf12c98c64f3e0c2b"
+    "src/wasm.rs": "2fddf12100aa33b28b590d2f52c4576f94d37b39d73a81ff272d1b4d63ce77a5"
   },
   "warmups": 500,
   "pairs": 5000,

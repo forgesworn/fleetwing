@@ -12,4 +12,5 @@ if command -v wasm-opt >/dev/null 2>&1; then
         --enable-sign-ext --enable-mutable-globals \
         target/web/forgesworn_sframe_bg.wasm -o target/web/forgesworn_sframe_bg.wasm
 fi
+cp web/subtle.js web/subtle.d.ts target/web/
 node scripts/web.mjs

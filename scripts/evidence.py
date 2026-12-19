@@ -89,13 +89,19 @@ def render(data):
     return "\n".join(lines)
 
 
-def browser(folder):
+def browser(folder, legacy=False):
     report = json.loads((folder / "browser.json").read_text())
     require(report["crossOriginIsolated"] and report["quantiles"] == [50, 95, 99, 100],
             "unexpected browser measurement")
     rows = report["results"]
-    expected = list(itertools.product(["wasm", "webcrypto"], [False, True]))
+    backends = ["wasm", "webcrypto"] if legacy else ["wasm", "hybrid", "webcrypto"]
+    expected = list(itertools.product(backends, [False, True]))
     require([(r["backend"], r["signed"]) for r in rows] == expected, "missing browser case")
+    labels = {
+        "wasm": "Wasm",
+        "hybrid": "Wasm + Web Crypto",
+        "webcrypto": "Web Crypto fixture",
+    }
     lines = [f'Chromium {report["chromium"]}', "",
              "| Mode | Seal p95 | One open p95 | All ten p95 | All ten p99 | Maximum | Late / 600 |",
              "|---|---:|---:|---:|---:|---:|---:|"]
@@ -106,7 +112,7 @@ def browser(folder):
             require(len(times) == 4 and times == sorted(times) and min(times) >= 0, "quantiles")
         late = row["missed_schedule_deadline"]
         require(0 <= late <= 600, "late frames")
-        name = "Wasm" if row["backend"] == "wasm" else "Web Crypto"
+        name = labels[row["backend"]]
         mode = "signed" if row["signed"] else "standard"
         values = [row["seal_ms"][1], row["open_ms"][1], *row["all_receipts_ms"][1:]]
         lines.append(f"| {name} {mode} | " + " | ".join(f"{v:.3f}" for v in values) + f" | {late} |")
@@ -125,7 +131,7 @@ if __name__ == "__main__":
         path = Path("docs/performance.md")
         linux = ranking(verify(Path("docs/results/linux"), check_source=False))
         verify(Path("docs/results/m1"))
-        browser(Path("docs/results/m1"))
+        browser(Path("docs/results/m1"), legacy=True)
         for marker, body in [("results", table), ("linux", linux),
                              ("browser", browser(Path("docs/results")))]:
             start, end = f"<!-- {marker} -->", f"<!-- /{marker} -->"
